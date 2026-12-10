@@ -2084,7 +2084,7 @@ slate:{50:"#F5F8F6",100:"#EAF0ED",200:"#DCE5E0",300:"#C3D0C9",400:"#8FA39A",500:
       XLSX.writeFile(wb, safeName);
     }
 
-    function exportAllExcel() {
+  function exportAllExcel() {
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, buildRekapSheet(), 'Rekap Saldo Santri');
       XLSX.utils.book_append_sheet(wb, buildTxSheet(txList, 'SELURUH RIWAYAT TRANSAKSI SANTRI'), 'Semua Riwayat');
@@ -2093,7 +2093,9 @@ slate:{50:"#F5F8F6",100:"#EAF0ED",200:"#DCE5E0",300:"#C3D0C9",400:"#8FA39A",500:
 
     // ==================== BACKUP & RESTORE JSON ====================
     function exportData() {
-      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ santriList, txList }));
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(
+        JSON.stringify({ santriList, txList, quickNoteState })
+      );
       const downloadAnchor = document.createElement('a');
       downloadAnchor.setAttribute("href", dataStr);
       downloadAnchor.setAttribute("download", `rekapan_santri_${new Date().toISOString().slice(0, 10)}.json`);
@@ -2111,6 +2113,11 @@ slate:{50:"#F5F8F6",100:"#EAF0ED",200:"#DCE5E0",300:"#C3D0C9",400:"#8FA39A",500:
             pushUndoSnapshot('Pulihkan backup JSON');
             santriList = data.santriList;
             txList = data.txList;
+            if (data.quickNoteState) {
+              quickNoteState = data.quickNoteState;
+              persistQuickNotes();
+              initQuickNoteUI();
+            }
             await syncFullStateToCloudIfConnected();
             showToast('Data berhasil dipulihkan.', true);
           }
@@ -2329,6 +2336,226 @@ slate:{50:"#F5F8F6",100:"#EAF0ED",200:"#DCE5E0",300:"#C3D0C9",400:"#8FA39A",500:
       }
       toggleFloatingCalc();
     }
+        // Perbarui fungsi toggleFloatingCalc agar menutup catatan saat kalkulator dibuka
+    function toggleFloatingCalc() {
+      const box = document.getElementById("floatingCalcBox");
+      const noteBox = document.getElementById("floatingNoteBox");
+      if (noteBox) noteBox.classList.add("hidden");
+      if (box) box.classList.toggle("hidden");
+    }
+
+    // ==================== CATATAN / NOTE MENGAMBANG ====================
+    const NOTE_STORAGE_KEY = "santri_quick_notes_v1";
+    let quickNoteState = JSON.parse(localStorage.getItem(NOTE_STORAGE_KEY)) || {
+      activeTab: "text",
+      text: "",
+      todos: []
+    };
+    let noteSaveTimer = null;
+
+    function persistQuickNotes() {
+      localStorage.setItem(NOTE_STORAGE_KEY, JSON.stringify(quickNoteState));
+      updateNoteBadges();
+    }
+
+    function updateNoteBadges() {
+      const badge = document.getElementById("noteFloatingBadge");
+      const tabCount = document.getElementById("noteCheckTabCount");
+      const pendingCount = (quickNoteState.todos || []).filter(t => !t.done).length;
+      const hasText = (quickNoteState.text || "").trim().length > 0;
+
+      if (tabCount) {
+        tabCount.textContent = pendingCount > 0 ? `(${pendingCount})` : "";
+      }
+
+      if (badge) {
+        if (pendingCount > 0) {
+          badge.textContent = pendingCount;
+          badge.classList.remove("hidden");
+        } else if (hasText) {
+          badge.textContent = "•";
+          badge.classList.remove("hidden");
+        } else {
+          badge.classList.add("hidden");
+        }
+      }
+    }
+
+    function toggleFloatingNote() {
+      const box = document.getElementById("floatingNoteBox");
+      const calcBox = document.getElementById("floatingCalcBox");
+      if (calcBox) calcBox.classList.add("hidden");
+      if (!box) return;
+
+      const willOpen = box.classList.contains("hidden");
+      box.classList.toggle("hidden");
+
+      if (willOpen) {
+        initQuickNoteUI();
+        if (quickNoteState.activeTab === "text") {
+          document.getElementById("floatingNoteTextarea")?.focus();
+        } else {
+          document.getElementById("noteTodoInput")?.focus();
+        }
+      }
+    }
+
+    function switchNoteTab(tab) {
+      quickNoteState.activeTab = tab;
+      persistQuickNotes();
+
+      const btnText = document.getElementById("btnNoteTabText");
+      const btnCheck = document.getElementById("btnNoteTabCheck");
+      const panelText = document.getElementById("notePanelText");
+      const panelCheck = document.getElementById("notePanelCheck");
+
+      if (tab === "check") {
+        btnCheck.className = "py-1.5 rounded-lg bg-white text-amber-800 shadow-2xs transition";
+        btnText.className = "py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition";
+        panelCheck.classList.remove("hidden");
+        panelText.classList.add("hidden");
+        renderNoteTodos();
+      } else {
+        btnText.className = "py-1.5 rounded-lg bg-white text-amber-800 shadow-2xs transition";
+        btnCheck.className = "py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition";
+        panelText.classList.remove("hidden");
+        panelCheck.classList.add("hidden");
+      }
+    }
+
+    function handleNoteTextInput() {
+      const ta = document.getElementById("floatingNoteTextarea");
+      const statusEl = document.getElementById("noteSaveStatus");
+      if (!ta) return;
+
+      quickNoteState.text = ta.value;
+      if (statusEl) statusEl.textContent = "Menyimpan...";
+
+      clearTimeout(noteSaveTimer);
+      noteSaveTimer = setTimeout(() => {
+        persistQuickNotes();
+        if (statusEl) statusEl.textContent = "Tersimpan";
+      }, 250);
+    }
+
+    function applyNoteToTxNote() {
+      const ta = document.getElementById("floatingNoteTextarea");
+      const txNoteInput = document.getElementById("txNote");
+      if (!ta || !txNoteInput) return;
+
+      // Jika ada teks yang diblok, ambil yang diblok; jika tidak, ambil baris pertama/seluruh teks
+      const selected = ta.value.substring(ta.selectionStart, ta.selectionEnd).trim();
+      const rawText = selected || ta.value.trim();
+      if (!rawText) return;
+
+      const singleLine = rawText.split(/\r?\n/)[0].trim();
+      txNoteInput.value = singleLine;
+      txNoteInput.focus();
+      toggleFloatingNote();
+      showToast("Catatan dimasukkan ke kolom Keterangan.", false);
+    }
+
+    function copyFloatingNote() {
+      const text = (quickNoteState.text || "").trim();
+      if (!text) return;
+      navigator.clipboard?.writeText(text).then(() => {
+        showToast("Catatan berhasil disalin.", false);
+      });
+    }
+
+    function clearFloatingNote() {
+      if (!quickNoteState.text) return;
+      if (!confirm("Kosongkan isi catatan teks ini?")) return;
+      quickNoteState.text = "";
+      const ta = document.getElementById("floatingNoteTextarea");
+      if (ta) ta.value = "";
+      persistQuickNotes();
+    }
+
+    function addNoteTodo() {
+      const input = document.getElementById("noteTodoInput");
+      if (!input) return;
+      const text = input.value.trim();
+      if (!text) return;
+
+      quickNoteState.todos.unshift({
+        id: Date.now(),
+        text,
+        done: false
+      });
+      input.value = "";
+      persistQuickNotes();
+      renderNoteTodos();
+    }
+
+    function toggleNoteTodo(id) {
+      const item = quickNoteState.todos.find(t => t.id === id);
+      if (item) {
+        item.done = !item.done;
+        persistQuickNotes();
+        renderNoteTodos();
+      }
+    }
+
+    function deleteNoteTodo(id) {
+      quickNoteState.todos = quickNoteState.todos.filter(t => t.id !== id);
+      persistQuickNotes();
+      renderNoteTodos();
+    }
+
+    function clearDoneNoteTodos() {
+      quickNoteState.todos = quickNoteState.todos.filter(t => !t.done);
+      persistQuickNotes();
+      renderNoteTodos();
+    }
+
+    function useTodoAsTxNote(id) {
+      const item = quickNoteState.todos.find(t => t.id === id);
+      const txNoteInput = document.getElementById("txNote");
+      if (!item || !txNoteInput) return;
+
+      txNoteInput.value = item.text;
+      txNoteInput.focus();
+      toggleFloatingNote();
+      showToast(`"${item.text}" dimasukkan ke Keterangan.`, false);
+    }
+
+    function renderNoteTodos() {
+      const listEl = document.getElementById("noteTodoList");
+      if (!listEl) return;
+
+      if (!quickNoteState.todos || quickNoteState.todos.length === 0) {
+        listEl.innerHTML = `<div class="py-6 text-center text-xs text-slate-400">Belum ada daftar pengingat.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = quickNoteState.todos.map(item => `
+        <div class="px-2.5 py-2 flex items-center gap-2 text-xs hover:bg-slate-50">
+          <input type="checkbox" ${item.done ? "checked" : ""} onchange="toggleNoteTodo(${item.id})"
+            class="rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
+          <span class="flex-1 break-words select-text ${item.done ? "line-through text-slate-400" : "text-slate-800 font-medium"}">
+            ${escapeHtml(item.text)}
+          </span>
+          <button type="button" onclick="useTodoAsTxNote(${item.id})" title="Pakai ke Keterangan Transaksi"
+            class="text-slate-400 hover:text-emerald-700 px-1 transition">
+            <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
+          </button>
+          <button type="button" onclick="deleteNoteTodo(${item.id})" title="Hapus"
+            class="text-slate-400 hover:text-rose-600 px-1 transition">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      `).join("");
+    }
+
+    function initQuickNoteUI() {
+      const ta = document.getElementById("floatingNoteTextarea");
+      if (ta) ta.value = quickNoteState.text || "";
+      switchNoteTab(quickNoteState.activeTab || "text");
+      renderNoteTodos();
+      updateNoteBadges();
+    }
+
 
     // ==================== EXPOSE FUNCTIONS TO GLOBAL WINDOW ====================
     Object.assign(window, {
@@ -2389,20 +2616,127 @@ slate:{50:"#F5F8F6",100:"#EAF0ED",200:"#DCE5E0",300:"#C3D0C9",400:"#8FA39A",500:
       calcBackspace,
       calcClear,
       calcCalculate,
-      applyCalcToTxAmount
+      applyCalcToTxAmount,
+      toggleFloatingNote,
+      switchNoteTab,
+      handleNoteTextInput,
+      applyNoteToTxNote,
+      copyFloatingNote,
+      clearFloatingNote,
+      addNoteTodo,
+      toggleNoteTodo,
+      deleteNoteTodo,
+      clearDoneNoteTodos,
+      useTodoAsTxNote
     });
 
     // ==================== BOOTSTRAP APP ====================
     checkAutoSyncFromUrl();
     updateUndoUI();
     render();
+    updateNoteBadges();
     if (cloudConfig && cloudConfig.databaseURL) {
       initCloudSync(cloudConfig, false);
     }
   </script>
 
-  <!-- WIDGET KALKULATOR MENGAMBANG -->
+    <!-- WIDGET MENGAMBANG: CATATAN & KALKULATOR -->
   <div class="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2 select-none">
+
+    <!-- Jendela Catatan Cepat (Tersembunyi secara default) -->
+    <div id="floatingNoteBox" class="hidden w-72 sm:w-80 bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden">
+      <!-- Header -->
+      <div class="px-3.5 py-2.5 bg-amber-600 text-white flex items-center justify-between">
+        <div class="flex items-center gap-1.5 text-xs font-bold">
+          <i class="fa-solid fa-note-sticky"></i>
+          <span>Catatan Cepat</span>
+          <span id="noteSaveStatus" class="ml-1 text-[10px] font-normal bg-white/20 px-1.5 py-0.5 rounded">Tersimpan</span>
+        </div>
+        <button type="button" onclick="toggleFloatingNote()" class="w-6 h-6 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center text-xs transition touch-manipulation">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Tab Mode Catatan -->
+      <div class="grid grid-cols-2 gap-1 p-1.5 bg-slate-100 border-b border-slate-200 text-xs font-bold">
+        <button type="button" id="btnNoteTabText" onclick="switchNoteTab('text')" class="py-1.5 rounded-lg bg-white text-amber-800 shadow-2xs transition">
+          <i class="fa-solid fa-align-left mr-1"></i> Teks Bebas
+        </button>
+        <button type="button" id="btnNoteTabCheck" onclick="switchNoteTab('check')" class="py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">
+          <i class="fa-solid fa-list-check mr-1"></i> Checklist <span id="noteCheckTabCount" class="text-[10px] opacity-75"></span>
+        </button>
+      </div>
+
+      <!-- Konten Tab 1: Teks Bebas -->
+      <div id="notePanelText" class="p-2.5 bg-white space-y-2">
+        <textarea
+          id="floatingNoteTextarea"
+          rows="6"
+          oninput="handleNoteTextInput()"
+          placeholder="Tulis catatan sementara, titipan santri, atau pengingat kas..."
+          class="w-full p-2.5 border border-slate-200 rounded-xl text-xs text-slate-800 leading-relaxed focus:ring-2 focus:ring-amber-500 focus:border-amber-500 resize-none select-text"
+        ></textarea>
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            onclick="applyNoteToTxNote()"
+            title="Masukkan teks (atau teks yang diblok) ke Keterangan Transaksi"
+            class="flex-1 py-2 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 touch-manipulation"
+          >
+            <i class="fa-solid fa-check"></i>
+            <span>Pakai ke Keterangan</span>
+          </button>
+          <button
+            type="button"
+            onclick="copyFloatingNote()"
+            title="Salin catatan"
+            class="py-2 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition active:scale-95 touch-manipulation"
+          >
+            <i class="fa-regular fa-copy"></i>
+          </button>
+          <button
+            type="button"
+            onclick="clearFloatingNote()"
+            title="Kosongkan catatan"
+            class="py-2 px-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition active:scale-95 touch-manipulation"
+          >
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Konten Tab 2: Checklist Pengingat -->
+      <div id="notePanelCheck" class="hidden p-2.5 bg-white space-y-2">
+        <div class="flex gap-1.5">
+          <input
+            type="text"
+            id="noteTodoInput"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();addNoteTodo();}"
+            placeholder="Tambah item pengingat..."
+            class="flex-1 px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs focus:ring-2 focus:ring-amber-500 select-text"
+          >
+          <button
+            type="button"
+            onclick="addNoteTodo()"
+            class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition active:scale-95 touch-manipulation"
+          >
+            <i class="fa-solid fa-plus"></i>
+          </button>
+        </div>
+
+        <div id="noteTodoList" class="max-h-48 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-xl">
+          <!-- Item checklist dirender lewat JS -->
+        </div>
+
+        <div class="flex justify-between items-center pt-1 text-[11px] text-slate-400">
+          <span>Klik <i class="fa-solid fa-arrow-up-right-from-square"></i> untuk isi Keterangan</span>
+          <button type="button" onclick="clearDoneNoteTodos()" class="text-rose-600 hover:underline font-semibold">
+            Hapus selesai
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Jendela Kalkulator (Tersembunyi secara default) -->
     <div id="floatingCalcBox" class="hidden w-64 bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden">
       <!-- Header -->
@@ -2461,16 +2795,28 @@ slate:{50:"#F5F8F6",100:"#EAF0ED",200:"#DCE5E0",300:"#C3D0C9",400:"#8FA39A",500:
       </div>
     </div>
 
-    <!-- Tombol Bulat Mengambang -->
-    <button
-      type="button"
-      onclick="toggleFloatingCalc()"
-      title="Buka/Tutup Kalkulator"
-      class="w-12 h-12 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-900/25 flex items-center justify-center text-lg transition active:scale-95 touch-manipulation"
-    >
-      <i class="fa-solid fa-calculator"></i>
-    </button>
-  </div>
+    <!-- Baris Tombol Bulat Mengambang (Catatan & Kalkulator) -->
+    <div class="flex items-center gap-2.5">
+      <button
+        type="button"
+        onclick="toggleFloatingNote()"
+        title="Buka/Tutup Catatan Cepat"
+        class="relative w-12 h-12 rounded-full bg-amber-500 hover:bg-amber-600 text-white shadow-lg shadow-amber-900/25 flex items-center justify-center text-lg transition active:scale-95 touch-manipulation"
+      >
+        <i class="fa-solid fa-note-sticky"></i>
+        <span id="noteFloatingBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-slate-900 text-white text-[10px] font-extrabold flex items-center justify-center border-2 border-white">0</span>
+      </button>
 
+      <button
+        type="button"
+        onclick="toggleFloatingCalc()"
+        title="Buka/Tutup Kalkulator"
+        class="w-12 h-12 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-900/25 flex items-center justify-center text-lg transition active:scale-95 touch-manipulation"
+      >
+        <i class="fa-solid fa-calculator"></i>
+      </button>
+    </div>
+  </div>
+  
 </body>
 </html>
