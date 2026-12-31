@@ -1,0 +1,3773 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Keuangan Santri — Cloud Sync Real-Time</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'] },
+          colors: {
+            emerald: { 50:"#E9F3EF",100:"#D3E8E0",200:"#A9D1C3",300:"#78B5A2",400:"#3F917B",500:"#1F7561",600:"#165F4F",700:"#0E4A40",800:"#0B3B33",900:"#08302A" },
+            blue: { 50:"#FBF3DD",100:"#F6E5B4",200:"#EFD283",300:"#E5BE57",400:"#DDAE45",500:"#C99A2E",600:"#94680E",700:"#7D560A",800:"#634308",900:"#4A3206" },
+            amber: { 50:"#FDF1E6",100:"#FADDBF",200:"#F4BE8A",300:"#EC9B55",400:"#E07F2F",500:"#CB6A1C",600:"#AD5513",700:"#8A430F",800:"#6B340D",900:"#4F270B" },
+            rose: { 50:"#FCEEEC",100:"#F9D9D5",200:"#F2B5AE",300:"#E98A80",400:"#DC6459",500:"#CD4A3E",600:"#B53A2F",700:"#952E26",800:"#77261F",900:"#5C1E19" },
+            sky: { 50:"#EAF4F6",100:"#D2E8EC",200:"#A8D0D8",300:"#78B3C0",400:"#4A95A6",500:"#2C7A8C",600:"#1F6676",700:"#19525F",800:"#143F4A",900:"#0F2F37" },
+            slate: { 50:"#F5F8F6",100:"#EAF0ED",200:"#DCE5E0",300:"#C3D0C9",400:"#8FA39A",500:"#64786F",600:"#4D6058",700:"#374A43",800:"#213731",900:"#10312B" }
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; }
+    @keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.4;transform:scale(1.25)} }
+    .dot-live { animation: pulse-dot 1.8s infinite ease-in-out; }
+    .uppercase { text-transform: none!important; letter-spacing: 0!important; }
+    td, th, .tnum { font-variant-numeric: tabular-nums; }
+    summary { list-style: none; cursor: pointer; }
+    summary::-webkit-details-marker { display: none; }
+    details[open] > summary .fa-chevron-down { transform: rotate(180deg); }
+    :focus-visible { outline: 2px solid #1B6B5B; outline-offset: 2px; }
+
+    /* Segmented Controls */
+    .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: #EAF0ED; border-radius: 12px; }
+    .seg.two { grid-template-columns: 1fr 1fr; }
+    .seg.three { grid-template-columns: repeat(3, 1fr); }
+    .seg button { padding: 9px 6px; border-radius: 9px; font-size: 12px; font-weight: 700; color: #4D6058; transition: background .15s, color .15s; }
+    .seg button.on { background: #0E4A40; color: #fff; }
+    .seg button[data-v=tabungan].on { background: #DDAE45; color: #3b2a00; }
+    .seg button[data-v=kas].on { background: #CB6A1C; color: #fff; }
+    .seg button[data-v=keluar].on { background: #CD4A3E; color: #fff; }
+    .seg button[data-v=transfer].on { background: #2C7A8C; color: #fff; }
+    .seg button[data-dir=jajan-to-tab].on { background: #DDAE45; color: #3b2a00; }
+    .seg button[data-dir=tab-to-jajan].on { background: #0E4A40; color: #fff; }
+    .seg button[data-dir=antar-teman].on { background: #2C7A8C; color: #fff; }
+    .seg button:disabled { opacity: .5; cursor: not-allowed; }
+
+    /* Chips & Avatars */
+    .chip { padding: 5px 12px; border-radius: 99px; border: 1px solid #DCE5E0; background: #fff; font-size: 12px; font-weight: 600; color: #4D6058; transition: all .15s; }
+    .chip:hover { border-color: #1B6B5B; }
+    .chip.on { background: #10312B; border-color: #10312B; color: #fff; }
+    .av { flex: none; width: 32px; height: 32px; border-radius: 50%; background: #E4F0EB; color: #0E4A40; display: grid; place-items: center; font-weight: 800; font-size: 11px; }
+    .av-neg { background: #CD4A3E; color: #fff; }
+
+    /* Scroll Reveal */
+    .reveal {
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity .45s cubic-bezier(.22,1,.36,1), transform .45s cubic-bezier(.22,1,.36,1);
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Expanding Label Bottom Tab Bar */
+    .bottom-nav-wrap {
+      position: fixed;
+      left: 50%;
+      bottom: max(14px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 45;
+      max-width: calc(100vw - 24px);
+    }
+    .bottom-nav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px;
+      background: rgba(16, 49, 43, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px;
+      box-shadow: 0 12px 32px rgba(8, 48, 42, 0.32);
+    }
+    .nav-item {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      height: 44px;
+      padding: 0 13px;
+      border-radius: 999px;
+      color: rgba(255, 255, 255, 0.72);
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: all .28s cubic-bezier(.22, 1, .36, 1);
+      cursor: pointer;
+    }
+    .nav-item:hover {
+      color: #fff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .nav-item .nav-label {
+      max-width: 0;
+      opacity: 0;
+      overflow: hidden;
+      margin-left: 0;
+      transition: max-width .28s cubic-bezier(.22, 1, .36, 1), opacity .22s ease, margin-left .28s cubic-bezier(.22, 1, .36, 1);
+    }
+    .nav-item.active {
+      background: #FFFFFF;
+      color: #0E4A40;
+      padding: 0 18px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+    .nav-item.active .nav-label {
+      max-width: 110px;
+      opacity: 1;
+      margin-left: 8px;
+    }
+    .nav-icon-pill {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .rail-brand,
+    .rail-brand-text,
+    .rail-fab,
+    .rail-fab-label,
+    .rail-cloud-dot,
+    .rail-cloud-label,
+    .rail-footer,
+    .rail-backdrop,
+    .rail-divider {
+      display: none;
+    }
+
+    /* Tab Panels */
+    @keyframes tabFade {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .tab-panel {
+      display: none;
+    }
+    .tab-panel.active {
+      display: block;
+      animation: tabFade .24s cubic-bezier(.22, 1, .36, 1);
+    }
+
+    /* Scroll Container Tabel */
+    .table-scroll-box {
+      overflow: auto;
+      max-height: calc(100vh - 300px);
+      min-height: 260px;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Floating Tools default (HP & PC) */
+    .floating-tools {
+      bottom: max(76px, calc(env(safe-area-inset-bottom) + 68px));
+    }
+
+    /* Tablet: Docked Side Menu Icon Rail (Portrait & Landscape + Tablet Layar Besar) */
+    @media (min-width: 600px) and (max-width: 1280px) and (min-height: 450px),
+           (min-width: 600px) and (max-width: 1600px) and (min-height: 450px) and (pointer: coarse),
+           (min-width: 600px) and (max-width: 1600px) and (min-height: 450px) and (hover: none) {
+      body {
+        padding-left: calc(80px + env(safe-area-inset-left));
+        padding-bottom: 24px;
+        transition: padding-left .28s cubic-bezier(.22, 1, .36, 1);
+      }
+      header {
+        min-height: 64px;
+      }
+      .header-brand-icon {
+        display: none !important;
+      }
+
+      /* Latar redup saat drawer diperluas di tablet potret */
+      .rail-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(8, 48, 42, 0.38);
+        backdrop-filter: blur(2px);
+        -webkit-backdrop-filter: blur(2px);
+        z-index: 44;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity .24s ease;
+      }
+      body.rail-expanded .rail-backdrop {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .bottom-nav-wrap {
+        left: 0;
+        top: 0;
+        bottom: 0;
+        height: 100vh;
+        height: 100dvh;
+        transform: none;
+        width: calc(80px + env(safe-area-inset-left));
+        max-width: none;
+        z-index: 45;
+        transition: width .28s cubic-bezier(.22, 1, .36, 1), box-shadow .28s ease;
+      }
+      body.rail-expanded .bottom-nav-wrap {
+        width: calc(232px + env(safe-area-inset-left));
+        box-shadow: 10px 0 36px rgba(8, 48, 42, 0.34);
+      }
+
+      .bottom-nav {
+        height: 100%;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        gap: 6px;
+        padding: 0 8px max(16px, env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+        background: #0B3B33;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        border: none;
+        border-right: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 0;
+        box-shadow: 4px 0 24px rgba(8, 48, 42, 0.16);
+        overflow-y: auto;
+        overflow-x: hidden;
+      }
+      .rail-brand {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        width: 100%;
+        height: 64px;
+        margin-bottom: 10px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        flex-shrink: 0;
+        cursor: pointer;
+        touch-action: manipulation;
+        transition: background .18s ease;
+      }
+      .rail-brand:hover {
+        background: rgba(255, 255, 255, 0.06);
+      }
+      body.rail-expanded .rail-brand {
+        justify-content: flex-start;
+        padding: 0 8px;
+      }
+      .rail-brand-text {
+        display: none;
+        min-width: 0;
+        color: #FFFFFF;
+        text-align: left;
+      }
+      body.rail-expanded .rail-brand-text {
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* Tombol Pintasan Cepat Transaksi (FAB) di dalam Icon Rail */
+      .rail-fab {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 48px;
+        height: 48px;
+        margin: 0 auto 8px;
+        border-radius: 16px;
+        background: #E5BE57;
+        color: #0B3B33;
+        font-size: 16px;
+        font-weight: 800;
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+        transition: all .24s cubic-bezier(.22, 1, .36, 1);
+        cursor: pointer;
+        touch-action: manipulation;
+        flex-shrink: 0;
+      }
+      .rail-fab:hover {
+        background: #EFD283;
+        transform: translateY(-1px);
+      }
+      .rail-fab:active {
+        transform: scale(0.96);
+      }
+      body.rail-expanded .rail-fab {
+        width: 100%;
+        height: 44px;
+        padding: 0 14px;
+        justify-content: flex-start;
+        gap: 10px;
+        border-radius: 14px;
+      }
+      body.rail-expanded .rail-fab-label {
+        display: inline;
+        font-size: 13px;
+        font-weight: 800;
+        white-space: nowrap;
+      }
+
+      .rail-divider {
+        display: block;
+        height: 1px;
+        margin: 4px 10px;
+        background: rgba(255, 255, 255, 0.1);
+        flex-shrink: 0;
+      }
+
+      .nav-item {
+        position: relative;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        width: 100%;
+        min-height: 54px;
+        height: auto;
+        padding: 6px 2px;
+        border-radius: 14px;
+        background: transparent;
+        touch-action: manipulation;
+        flex-shrink: 0;
+      }
+      .nav-item:hover {
+        background: transparent;
+      }
+      .nav-item.active::before {
+        content: "";
+        position: absolute;
+        left: -8px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 3.5px;
+        height: 28px;
+        border-radius: 0 99px 99px 0;
+        background: #78B5A2;
+      }
+      body.rail-expanded .nav-item {
+        flex-direction: row;
+        justify-content: flex-start;
+        gap: 12px;
+        min-height: 46px;
+        padding: 9px 12px;
+      }
+      body.rail-expanded .nav-item:not(.active):hover {
+        background: rgba(255, 255, 255, 0.1);
+        color: #FFFFFF;
+      }
+      body.rail-expanded .nav-item.active::before {
+        display: none;
+      }
+      .nav-icon-pill {
+        width: 52px;
+        height: 32px;
+        border-radius: 999px;
+        transition: background .22s ease, color .22s ease, transform .2s ease, box-shadow .22s ease;
+      }
+      body.rail-expanded .nav-icon-pill {
+        width: 24px;
+        height: 24px;
+        border-radius: 0;
+      }
+      .nav-item:not(.active):hover .nav-icon-pill {
+        background: rgba(255, 255, 255, 0.12);
+        color: #FFFFFF;
+      }
+      body.rail-expanded .nav-item:not(.active):hover .nav-icon-pill {
+        background: transparent;
+      }
+      .nav-item.active {
+        width: 100%;
+        padding: 6px 2px;
+        background: transparent;
+        box-shadow: none;
+        color: #FFFFFF;
+      }
+      body.rail-expanded .nav-item.active {
+        padding: 9px 12px;
+        background: #FFFFFF;
+        color: #0E4A40;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+      }
+      .nav-item.active .nav-icon-pill {
+        background: #FFFFFF;
+        color: #0E4A40;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+        transform: scale(1.03);
+      }
+      body.rail-expanded .nav-item.active .nav-icon-pill {
+        background: transparent;
+        color: #0E4A40;
+        box-shadow: none;
+        transform: none;
+      }
+      .nav-item .nav-label {
+        position: static;
+        max-width: none;
+        opacity: 1;
+        margin-left: 0;
+        font-size: 10px;
+        line-height: 1.15;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        color: rgba(255, 255, 255, 0.78);
+        transition: color .2s ease;
+      }
+      body.rail-expanded .nav-item .nav-label {
+        font-size: 13px;
+        color: rgba(255, 255, 255, 0.9);
+      }
+      .nav-item:not(.active):hover .nav-label {
+        color: #FFFFFF;
+      }
+      .nav-item.active .nav-label {
+        max-width: none;
+        opacity: 1;
+        margin-left: 0;
+        color: #FFFFFF;
+      }
+      body.rail-expanded .nav-item.active .nav-label {
+        color: #0E4A40;
+      }
+      .rail-cloud-dot {
+        display: block;
+        position: absolute;
+        top: 4px;
+        right: 10px;
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        border: 1.5px solid #0B3B33;
+      }
+      body.rail-expanded .rail-cloud-dot {
+        top: -2px;
+        right: -4px;
+      }
+      .nav-item.active .rail-cloud-dot {
+        border-color: #FFFFFF;
+      }
+
+      /* Footer Rail: Status Cloud ringkas + tombol Perluas/Ciutkan */
+      .rail-footer {
+        margin-top: auto;
+        padding-top: 10px;
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        flex-shrink: 0;
+      }
+      body.rail-expanded .rail-footer {
+        align-items: stretch;
+      }
+      .rail-cloud-label {
+        display: none;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 10px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.08);
+        color: rgba(255, 255, 255, 0.86);
+        font-size: 11px;
+        font-weight: 600;
+      }
+      body.rail-expanded .rail-cloud-label {
+        display: flex;
+      }
+      .rail-expand-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 44px;
+        height: 40px;
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.1);
+        color: rgba(255, 255, 255, 0.92);
+        font-size: 12px;
+        font-weight: 700;
+        transition: background .2s ease, transform .2s ease;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      .rail-expand-btn:hover {
+        background: rgba(255, 255, 255, 0.2);
+      }
+      .rail-expand-btn i {
+        transition: transform .28s cubic-bezier(.22, 1, .36, 1);
+      }
+      body.rail-expanded .rail-expand-btn {
+        width: 100%;
+        padding: 0 12px;
+        justify-content: space-between;
+      }
+      body.rail-expanded .rail-expand-btn i {
+        transform: rotate(180deg);
+      }
+      .rail-expand-text {
+        display: none;
+      }
+      body.rail-expanded .rail-expand-text {
+        display: inline;
+      }
+
+      /* Tooltip flyout saat mode Icon Rail ringkas */
+      @media (hover: hover) {
+        body:not(.rail-expanded) .nav-item[data-tooltip]::after,
+        body:not(.rail-expanded) .rail-fab[data-tooltip]::after,
+        body:not(.rail-expanded) .rail-brand[data-tooltip]::after {
+          content: attr(data-tooltip);
+          position: absolute;
+          left: calc(100% + 12px);
+          top: 50%;
+          transform: translateY(-50%) translateX(-4px);
+          background: #08302A;
+          color: #FFFFFF;
+          font-size: 11px;
+          font-weight: 700;
+          padding: 5px 10px;
+          border-radius: 8px;
+          white-space: nowrap;
+          box-shadow: 0 6px 18px rgba(8, 48, 42, 0.28);
+          border: 1px solid rgba(255, 255, 255, 0.14);
+          opacity: 0;
+          pointer-events: none;
+          transition: opacity .16s ease, transform .16s ease;
+          z-index: 60;
+        }
+        body:not(.rail-expanded) .nav-item[data-tooltip]:hover::after,
+        body:not(.rail-expanded) .nav-item[data-tooltip]:focus-visible::after,
+        body:not(.rail-expanded) .rail-fab[data-tooltip]:hover::after,
+        body:not(.rail-expanded) .rail-fab[data-tooltip]:focus-visible::after,
+        body:not(.rail-expanded) .rail-brand[data-tooltip]:hover::after,
+        body:not(.rail-expanded) .rail-brand[data-tooltip]:focus-visible::after {
+          opacity: 1;
+          transform: translateY(-50%) translateX(0);
+        }
+      }
+
+      .floating-tools {
+        bottom: max(20px, env(safe-area-inset-bottom));
+      }
+      #toastBar {
+        left: calc(50% + 40px + env(safe-area-inset-left) / 2);
+        bottom: max(20px, env(safe-area-inset-bottom));
+        transition: left .28s cubic-bezier(.22, 1, .36, 1);
+      }
+      #santriScrollBox {
+        max-height: calc(100vh - 230px);
+        min-height: 280px;
+      }
+      #txScrollBox {
+        max-height: calc(100vh - 265px);
+        min-height: 280px;
+      }
+    }
+
+    /* Tablet potret ringkas (600–767px): rail sedikit lebih ramping agar tabel lega */
+    @media (min-width: 600px) and (max-width: 767px) and (min-height: 450px) {
+      body {
+        padding-left: calc(72px + env(safe-area-inset-left));
+      }
+      .bottom-nav-wrap {
+        width: calc(72px + env(safe-area-inset-left));
+      }
+      .bottom-nav {
+        padding: 0 6px max(16px, env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left));
+      }
+      .nav-item.active::before {
+        left: -6px;
+      }
+      .nav-icon-pill {
+        width: 46px;
+        height: 30px;
+      }
+      .rail-cloud-dot {
+        right: 7px;
+      }
+      #toastBar {
+        left: calc(50% + 36px + env(safe-area-inset-left) / 2);
+      }
+    }
+
+    /* Tablet Lanskap: saat sidebar diperluas, konten bergeser mulus tanpa backdrop */
+    @media (min-width: 900px) and (max-width: 1280px) and (min-height: 450px),
+           (min-width: 900px) and (max-width: 1600px) and (min-height: 450px) and (pointer: coarse),
+           (min-width: 900px) and (max-width: 1600px) and (min-height: 450px) and (hover: none) {
+      .rail-backdrop {
+        display: none;
+      }
+      body.rail-expanded {
+        padding-left: calc(232px + env(safe-area-inset-left));
+      }
+      body.rail-expanded .bottom-nav-wrap {
+        box-shadow: 4px 0 24px rgba(8, 48, 42, 0.16);
+      }
+      body.rail-expanded #toastBar {
+        left: calc(50% + 116px + env(safe-area-inset-left) / 2);
+      }
+    }
+
+    @media (min-width: 600px) and (max-width: 1024px) and (orientation: portrait) {
+      #santriScrollBox,
+      #txScrollBox {
+        min-height: 440px;
+      }
+    }
+
+    @media (max-width: 719px) {
+      #santriTable th:nth-child(2), #santriTable th:nth-child(3), #santriTable th:nth-child(4),
+      #santriTable td:nth-child(2), #santriTable td:nth-child(3), #santriTable td:nth-child(4) { display: none; }
+    }
+    @media (max-width: 599px) {
+      .nav-item { height: 42px; padding: 0 11px; }
+      .nav-item.active { padding: 0 15px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none!important; transition: none!important; }
+      html { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen pb-28">
+
+  <!-- Header -->
+  <header class="bg-emerald-700 text-white sticky top-0 z-40 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center gap-3">
+      <div class="header-brand-icon w-10 h-10 rounded-xl bg-white text-emerald-800 flex items-center justify-center shrink-0 shadow-xs">
+        <i class="fa-solid fa-wallet text-lg"></i>
+      </div>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <h1 class="text-lg sm:text-xl font-extrabold leading-tight">Keuangan Santri</h1>
+          <button type="button" onclick="switchTab('data')" id="cloudStatusBadge" title="Status Cloud Sync" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-800/60 hover:bg-slate-900/80 text-slate-100 border border-white/15 transition">
+            <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="cloudStatusText">Mode Lokal</span>
+          </button>
+        </div>
+        <p class="text-xs text-emerald-100/80 truncate">Uang jajan, tabungan &amp; kas kegiatan</p>
+      </div>
+      <button type="button" onclick="handleUndo()" id="btnUndoHeader" disabled title="Batalkan aksi terakhir (Ctrl+Z)" class="bg-white/15 hover:bg-white/25 disabled:opacity-40 disabled:pointer-events-none font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition text-sm shrink-0">
+        <i class="fa-solid fa-rotate-left"></i><span class="hidden sm:inline">Undo</span>
+        <span id="undoCountBadge" class="hidden bg-white text-emerald-800 text-[10px] font-bold px-1.5 rounded-full">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast Notifikasi / Undo -->
+  <div id="toastBar" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-3 text-xs sm:text-sm max-w-[92vw] sm:max-w-md">
+    <i id="toastIcon" class="fa-solid fa-circle-info text-emerald-400 text-base shrink-0"></i>
+    <span id="toastMessage" class="flex-1">Aksi tersimpan.</span>
+    <button type="button" id="toastUndoBtn" onclick="handleUndo()" class="hidden bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold px-2.5 py-1 rounded-lg text-xs shrink-0 transition">
+      <i class="fa-solid fa-rotate-left"></i> Undo
+    </button>
+    <button type="button" onclick="hideToast()" class="text-slate-400 hover:text-white shrink-0"><i class="fa-solid fa-xmark"></i></button>
+  </div>
+
+  <main class="max-w-7xl mx-auto px-4 py-5 space-y-6">
+
+    <!-- ================= TAB 1: RINGKASAN ================= -->
+    <section id="tab-ringkasan" class="tab-panel active space-y-6">
+      <div class="reveal visible bg-emerald-700 text-white rounded-3xl p-5 sm:p-7 grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-5 shadow-md">
+        <div>
+          <div class="text-xs text-white/70 mb-1">Total saldo jajan</div>
+          <div class="text-xl sm:text-2xl font-extrabold tnum" id="statTotalSaldo">Rp 0</div>
+          <div class="text-xs text-white/60 mt-1">Dipegang semua santri</div>
+        </div>
+        <div class="lg:border-l lg:border-white/15 lg:pl-6">
+          <div class="text-xs text-white/70 mb-1">Total tabungan</div>
+          <div class="text-xl sm:text-2xl font-extrabold text-blue-300 tnum" id="statTotalTabungan">Rp 0</div>
+          <div class="text-xs text-white/60 mt-1">Simpanan santri</div>
+        </div>
+        <div class="lg:border-l lg:border-white/15 lg:pl-6">
+          <div class="text-xs text-white/70 mb-1">Saldo minus</div>
+          <div class="text-xl sm:text-2xl font-extrabold text-rose-300 tnum" id="statSantriMinus">0 Santri</div>
+          <div class="text-xs text-white/60 mt-1" id="statNominalMinus">Total: Rp 0</div>
+        </div>
+        <div class="lg:border-l lg:border-white/15 lg:pl-6">
+          <div class="text-xs text-white/70 mb-1">Jumlah santri</div>
+          <div class="text-xl sm:text-2xl font-extrabold tnum" id="statTotalSantri">0 Santri</div>
+          <div class="text-xs text-white/60 mt-1" id="statSantriPositif">0 Saldo Aktif | 0 Kosong</div>
+        </div>
+      </div>
+
+      <!-- Akses Cepat -->
+      <div class="reveal visible grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <button type="button" onclick="switchTab('transaksi')" class="bg-white hover:bg-emerald-50 border border-slate-200 rounded-2xl p-5 text-left shadow-xs transition flex items-center gap-4">
+          <div class="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl shrink-0">
+            <i class="fa-solid fa-pen-to-square"></i>
+          </div>
+          <div>
+            <div class="font-bold text-slate-900">Catat Transaksi</div>
+            <div class="text-xs text-slate-500">Jajan, tabungan, kas &amp; transfer</div>
+          </div>
+        </button>
+        <button type="button" onclick="switchTab('santri')" class="bg-white hover:bg-emerald-50 border border-slate-200 rounded-2xl p-5 text-left shadow-xs transition flex items-center gap-4">
+          <div class="w-12 h-12 rounded-2xl bg-blue-100 text-blue-700 flex items-center justify-center text-xl shrink-0">
+            <i class="fa-solid fa-users"></i>
+          </div>
+          <div>
+            <div class="font-bold text-slate-900">Rekap Saldo Santri</div>
+            <div class="text-xs text-slate-500">Pantau saldo &amp; aksi cepat</div>
+          </div>
+        </button>
+        <button type="button" onclick="switchTab('riwayat')" class="bg-white hover:bg-emerald-50 border border-slate-200 rounded-2xl p-5 text-left shadow-xs transition flex items-center gap-4">
+          <div class="w-12 h-12 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center text-xl shrink-0">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+          </div>
+          <div>
+            <div class="font-bold text-slate-900">Riwayat &amp; Laporan</div>
+            <div class="text-xs text-slate-500">Filter &amp; unduh laporan Excel</div>
+          </div>
+        </button>
+      </div>
+
+      <!-- Transaksi Terbaru -->
+      <div class="reveal visible bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="p-4 sm:p-5 border-b border-slate-100 flex justify-between items-center">
+          <h2 class="font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-bolt text-amber-500"></i> 5 Transaksi Terbaru
+          </h2>
+          <button type="button" onclick="switchTab('riwayat')" class="text-xs font-bold text-emerald-700 hover:underline">Lihat semua</button>
+        </div>
+        <div id="recentTxList" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 2: TRANSAKSI ================= -->
+    <section id="tab-transaksi" class="tab-panel">
+      <div class="reveal max-w-2xl mx-auto bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200">
+        <h2 class="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
+          <i class="fa-solid fa-pen-to-square text-emerald-600"></i> Catat Transaksi
+        </h2>
+
+        <form id="txForm" onsubmit="handleSaveTx(event)" class="space-y-4">
+          <div id="singleSantriWrapper" class="relative">
+            <div class="flex justify-between items-center mb-1">
+              <label class="block text-xs font-medium text-slate-700" id="lblPrimarySantri">Cari &amp; Pilih Nama Santri</label>
+              <span id="selectedSantriSaldoHint" class="text-[11px] font-semibold text-emerald-700"></span>
+            </div>
+            <div class="relative flex items-center">
+              <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 pointer-events-none"></i>
+              <input type="text" id="txSantriInput" autocomplete="off"
+                onfocus="openSantriDropdown()"
+                oninput="filterSantriDropdown()"
+                onkeydown="handleSantriInputKeydown(event)"
+                placeholder="Ketik nama santri (cepat)..."
+                class="w-full pl-8 pr-8 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 text-sm transition">
+              <button type="button" id="btnClearTxSantri" onclick="clearTxSantriInput()" title="Bersihkan nama"
+                class="hidden text-slate-400 hover:text-slate-700 absolute right-2.5 text-xs">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+            <div id="txSantriDropdown" class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-52 overflow-y-auto z-30 divide-y divide-slate-100"></div>
+          </div>
+
+          <div id="allSantriInfo" class="hidden p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 space-y-1">
+            <div class="font-bold flex items-center gap-1.5">
+              <i class="fa-solid fa-bolt text-amber-600"></i> Mode Potong Massal Semua Santri
+            </div>
+            <p>Nominal akan memotong <b>Saldo Uang Jajan</b> seluruh santri (<span id="lblCountAllSantri" class="font-bold">0</span> santri) sekaligus.</p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Rekening</label>
+            <div class="seg" id="segAcc">
+              <button type="button" data-v="jajan" onclick="pickAcc('jajan')"><i class="fa-solid fa-money-bill-wave"></i> Jajan</button>
+              <button type="button" data-v="tabungan" onclick="pickAcc('tabungan')"><i class="fa-solid fa-piggy-bank"></i> Tabungan</button>
+              <button type="button" data-v="kas" onclick="pickAcc('kas')"><i class="fa-solid fa-users"></i> Kas</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Tipe</label>
+            <div class="seg" id="segType">
+              <button type="button" data-v="masuk" onclick="pickType('masuk')"><i class="fa-solid fa-arrow-down"></i> Masuk</button>
+              <button type="button" data-v="keluar" onclick="pickType('keluar')"><i class="fa-solid fa-arrow-up"></i> Keluar</button>
+              <button type="button" data-v="transfer" onclick="pickType('transfer')"><i class="fa-solid fa-right-left"></i> Transfer</button>
+            </div>
+          </div>
+
+          <div id="transferDirWrapper" class="hidden p-3 bg-sky-50 border border-sky-200 rounded-xl space-y-2.5">
+            <div class="flex items-center justify-between text-[11px] font-bold text-sky-900">
+              <span><i class="fa-solid fa-right-left text-sky-600"></i> Arah Transfer</span>
+              <span class="text-sky-700 font-normal">Otomatis tercatat 2 sisi</span>
+            </div>
+            <div class="seg three" id="segTransferDir">
+              <button type="button" data-dir="jajan-to-tab" class="on" onclick="setTransferDirection('jajan-to-tab')">Jajan ➔ Tab</button>
+              <button type="button" data-dir="tab-to-jajan" onclick="setTransferDirection('tab-to-jajan')">Tab ➔ Jajan</button>
+              <button type="button" data-dir="antar-teman" onclick="setTransferDirection('antar-teman')">Antar Teman</button>
+            </div>
+
+            <!-- Form Penerima Khusus Transfer Antar Teman -->
+            <div id="peerTransferFields" class="hidden pt-2 border-t border-sky-200/80 space-y-2.5">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[11px] font-bold text-sky-900 mb-1">Dari Rekening</label>
+                  <select id="peerFromAccount" class="w-full px-2.5 py-2 border border-sky-200 rounded-lg bg-white text-xs font-semibold text-slate-800">
+                    <option value="jajan">Uang Jajan</option>
+                    <option value="tabungan">Tabungan</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-sky-900 mb-1">Ke Rekening</label>
+                  <select id="peerToAccount" class="w-full px-2.5 py-2 border border-sky-200 rounded-lg bg-white text-xs font-semibold text-slate-800">
+                    <option value="jajan">Uang Jajan</option>
+                    <option value="tabungan">Tabungan</option>
+                  </select>
+                </div>
+              </div>
+              <div id="peerSantriWrapper" class="relative">
+                <div class="flex justify-between items-center mb-1">
+                  <label class="block text-[11px] font-bold text-sky-900">Penerima (Teman)</label>
+                  <span id="peerSantriSaldoHint" class="text-[10px] font-semibold text-sky-700"></span>
+                </div>
+                <div class="relative flex items-center">
+                  <i class="fa-solid fa-user-check text-sky-500 text-xs absolute left-3 pointer-events-none"></i>
+                  <input type="text" id="txPeerSantriInput" autocomplete="off"
+                    onfocus="openPeerDropdown()"
+                    oninput="filterPeerDropdown()"
+                    onkeydown="handlePeerInputKeydown(event)"
+                    placeholder="Ketik nama santri penerima..."
+                    class="w-full pl-8 pr-8 py-2 border border-sky-300 bg-white rounded-xl focus:ring-2 focus:ring-sky-500 text-xs transition">
+                  <button type="button" id="btnClearPeerSantri" onclick="clearPeerSantriInput()" title="Bersihkan penerima"
+                    class="hidden text-slate-400 hover:text-slate-700 absolute right-2.5 text-xs">
+                    <i class="fa-solid fa-xmark"></i>
+                  </button>
+                </div>
+                <div id="txPeerDropdown" class="hidden absolute left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-44 overflow-y-auto z-30 divide-y divide-slate-100"></div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:none">
+            <select id="txAccount" onchange="handleAccountChange()">
+              <option value="jajan">Uang Jajan</option>
+              <option value="tabungan">Tabungan</option>
+              <option value="kas">Kas / Kegiatan / Ekskul</option>
+            </select>
+            <select id="txType">
+              <option value="masuk">Masuk / Setor</option>
+              <option value="keluar">Keluar / Tarik</option>
+              <option value="transfer">Transfer Antar Rekening</option>
+            </select>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="block text-xs font-bold text-slate-600" id="lblTxAmount">Nominal (Rp)</label>
+              <button type="button" id="toggleTxNumpadBtn" onclick="toggleTxNumpad()" class="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 underline underline-offset-2">
+                Sembunyikan Numpad
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2.5 px-4 py-3 rounded-2xl border-2 border-emerald-500 bg-white focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-500/20 transition">
+              <span class="text-lg sm:text-xl font-extrabold text-slate-400 select-none">Rp</span>
+              <input type="text" id="txAmount" required inputmode="none" readonly oninput="handleCurrencyInput(this)" placeholder="0"
+                class="w-full bg-transparent border-0 p-0 focus:outline-none focus:ring-0 text-xl sm:text-2xl font-extrabold text-slate-900 placeholder:text-slate-300 tnum">
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 mt-2.5">
+              <button type="button" onclick="addQuickAmount(1000)" class="px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 text-xs font-bold transition">+1rb</button>
+              <button type="button" onclick="addQuickAmount(2000)" class="px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 text-xs font-bold transition">+2rb</button>
+              <button type="button" onclick="addQuickAmount(10000)" class="px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 text-xs font-bold transition">+10rb</button>
+              <button type="button" onclick="addQuickAmount(50000)" class="px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 text-xs font-bold transition">+50rb</button>
+              <button type="button" onclick="addQuickAmount(100000)" class="px-2.5 py-1.5 rounded-full bg-slate-100 hover:bg-emerald-100 hover:text-emerald-800 text-slate-700 text-xs font-bold transition">+100rb</button>
+              <button type="button" onclick="resetQuickAmount()" class="px-2.5 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition">Reset</button>
+            </div>
+
+            <div id="txNumpadGrid" class="grid grid-cols-4 gap-1.5 mt-2.5 p-2 bg-slate-50 border border-slate-200 rounded-xl select-none">
+              <button type="button" onclick="appendTxNumpad('7')" class="py-2.5 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 text-slate-800 text-sm font-bold active:scale-95">7</button>
+              <button type="button" onclick="appendTxNumpad('8')" class="py-2.5 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 text-slate-800 text-sm font-bold active:scale-95">8</button>
+              <button type="button" onclick="appendTxNumpad('9')" class="py-2.5 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 text-slate-800 text-sm font-bold active:scale-95">9</button>
+              <button type="button" onclick="backspaceTxNumpad()" class="py-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-sm font-bold active:scale-95">⌫</button>
+              <button type="button" onclick="appendTxNumpad('4')" class="py-2.5 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 text-slate-800 text-sm font-bold active:scale-95">4</button>
+              <button type="button" onclick="appendTxNumpad('5')" class="py-2.5 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 text-slate-800 text-sm font-bold active:scale-95">5</button>
+              <button type="button" onclick="appendTxNumpad('6')" class="py-2.5 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 text-slate-800 text-sm font-bold active:scale-95">6</button>
+              <button type="button" onclick="clearTxNumpad()" class="py-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-xs font-bold active:scale-95">C</button>
+              <button type="button" onclick="appendTxNumpad('1')" class="py-2.5 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 text-slate-800 text-sm font-bold active:scale-95">1</button>
+              <button type="button" onclick="appendTxNumpad('2')" class="py-2.5 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 text-slate-800 text-sm font-bold active:scale-95">2</button>
+              <button type="button" onclick="appendTxNumpad('3')" class="py-2.5 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 text-slate-800 text-sm font-bold active:scale-95">3</button>
+              <button type="button" onclick="appendTxNumpad('000')" class="py-2.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-xs font-bold active:scale-95">000</button>
+              <button type="button" onclick="appendTxNumpad('0')" class="col-span-2 py-2.5 rounded-lg bg-white hover:bg-emerald-50 border border-slate-200 text-slate-800 text-sm font-bold active:scale-95">0</button>
+              <button type="button" onclick="appendTxNumpad('00')" class="col-span-2 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-xs font-bold active:scale-95">00</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Keterangan / Keperluan</label>
+            <input type="text" id="txNote" placeholder="Contoh: Jajan, Nabung" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 text-sm">
+          </div>
+
+          <div class="flex flex-wrap gap-1.5 -mt-1">
+            <button type="button" class="chip" onclick="const i=document.getElementById('txNote');i.value=this.textContent;i.focus()">Jajan</button>
+            <button type="button" class="chip" onclick="const i=document.getElementById('txNote');i.value=this.textContent;i.focus()">Cash</button>
+            <button type="button" class="chip" onclick="const i=document.getElementById('txNote');i.value=this.textContent;i.focus()">Kas</button>
+            <button type="button" class="chip" onclick="const i=document.getElementById('txNote');i.value=this.textContent;i.focus()">Jastip</button>
+            <button type="button" class="chip" onclick="const i=document.getElementById('txNote');i.value=this.textContent;i.focus()">Minsoc/Ftsl</button>
+          </div>
+
+          <button type="submit" id="btnSubmitTx" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 rounded-xl shadow transition text-sm flex items-center justify-center gap-2">
+            <i class="fa-solid fa-floppy-disk"></i> Simpan Transaksi
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ================= TAB 3: SANTRI ================= -->
+    <section id="tab-santri" class="tab-panel">
+      <div class="reveal bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <!-- Fixed Header (tidak bergerak saat tabel di-scroll) -->
+        <div class="bg-white border-b border-slate-100">
+          <div class="p-4 sm:p-5 flex flex-wrap justify-between items-center gap-3">
+            <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-list-check text-emerald-600"></i> Rekap Saldo Santri
+            </h2>
+            <div class="flex items-center gap-2">
+              <div class="relative flex items-center">
+                <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-2.5 pointer-events-none"></i>
+                <input type="text" id="searchSantri" oninput="renderSantriTable()" placeholder="Cari nama santri..."
+                  class="pl-8 pr-7 py-1.5 border border-slate-300 rounded-lg text-sm w-44 sm:w-52 focus:ring-2 focus:ring-emerald-500">
+                <button type="button" onclick="clearSearchSantri()" class="text-slate-400 hover:text-slate-700 absolute right-2 text-xs">
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+              </div>
+              <button type="button" onclick="exportRekapExcel()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1">
+                <i class="fa-solid fa-file-excel"></i> Excel
+              </button>
+            </div>
+          </div>
+          <div id="santriChips" class="px-4 sm:px-5 pb-3 flex gap-1.5">
+            <button type="button" class="chip on" data-f="semua" onclick="setSantriFilter('semua')">Semua</button>
+            <button type="button" class="chip" data-f="minus" onclick="setSantriFilter('minus')">Minus</button>
+            <button type="button" class="chip" data-f="kosong" onclick="setSantriFilter('kosong')">Kosong</button>
+          </div>
+        </div>
+
+        <!-- Scroll Container + Inner Back-to-Top / Back-to-Bottom (kiri) -->
+        <div class="relative">
+          <div id="santriScrollBox" class="table-scroll-box">
+            <table id="santriTable" class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b sticky top-0 z-10">
+                <tr>
+                  <th class="py-3 px-3 sm:px-4">Nama Santri</th>
+                  <th class="py-3 px-3 text-right hidden xl:table-cell">Saldo Awal</th>
+                  <th class="py-3 px-2.5 sm:px-3 text-right">Masuk</th>
+                  <th class="py-3 px-2.5 sm:px-3 text-right">Keluar</th>
+                  <th class="py-3 px-2.5 sm:px-3 text-right">Saldo Jajan</th>
+                  <th class="py-3 px-2.5 sm:px-3 text-right">Tabungan</th>
+                  <th class="py-3 px-2.5 sm:px-4 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="santriTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+          <div class="absolute bottom-3 left-3 flex items-center gap-1.5 z-20">
+            <button type="button" onclick="scrollBoxToTop('santriScrollBox')" title="Ke paling atas"
+              class="w-9 h-9 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white shadow-md flex items-center justify-center text-xs transition active:scale-95">
+              <i class="fa-solid fa-arrow-up"></i>
+            </button>
+            <button type="button" onclick="scrollBoxToBottom('santriScrollBox')" title="Ke paling bawah"
+              class="w-9 h-9 rounded-full bg-emerald-700/90 hover:bg-emerald-800 text-white shadow-md flex items-center justify-center text-xs transition active:scale-95">
+              <i class="fa-solid fa-arrow-down"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 4: RIWAYAT ================= -->
+    <section id="tab-riwayat" class="tab-panel">
+      <div class="reveal bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <!-- Fixed Header (tidak bergerak saat tabel di-scroll) -->
+        <div class="bg-white p-4 sm:p-5 border-b border-slate-100 space-y-3">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-clock-rotate-left text-blue-600"></i> Riwayat Transaksi
+            </h2>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="handleUndo()" id="btnUndoRiwayat" disabled class="bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:pointer-events-none text-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-rotate-left"></i> Undo
+              </button>
+              <button type="button" onclick="handleDeleteAllTx()" id="btnDeleteAllTx" class="bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white border border-rose-200 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-trash-can"></i> Hapus Semua
+              </button>
+              <button type="button" onclick="exportTxExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-file-excel"></i> Download Excel
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+            <div class="relative flex items-center">
+              <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-2.5 pointer-events-none"></i>
+              <input type="text" id="filterTxSantri" oninput="renderTxTable()" placeholder="Cari nama santri di riwayat..."
+                class="w-full pl-8 pr-7 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
+              <button type="button" onclick="clearFilterTxSantri()" class="text-slate-400 hover:text-slate-700 absolute right-2 text-xs">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+            <select id="filterTxAccount" onchange="renderTxTable()" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-blue-500">
+              <option value="all">Semua Jenis Transaksi</option>
+              <option value="jajan">Uang Jajan Saja</option>
+              <option value="tabungan">Tabungan Saja</option>
+              <option value="kas">Kas / Kegiatan / Ekskul</option>
+            </select>
+            <div class="flex gap-1.5">
+              <input type="month" id="filterTxMonth" onchange="renderTxTable()" class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500">
+              <button type="button" onclick="resetTxFilters()" title="Reset Filter" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg text-xs">
+                <i class="fa-solid fa-rotate-left"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scroll Container + Inner Back-to-Top / Back-to-Bottom (kiri) -->
+        <div class="relative">
+          <div id="txScrollBox" class="table-scroll-box">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b sticky top-0 z-10">
+                <tr>
+                  <th class="py-3 px-4">Waktu</th>
+                  <th class="py-3 px-4">Santri</th>
+                  <th class="py-3 px-4">Jenis</th>
+                  <th class="py-3 px-4 text-right">Nominal</th>
+                  <th class="py-3 px-4">Keterangan</th>
+                  <th class="py-3 px-4 text-center">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="txTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+          <div class="absolute bottom-3 left-3 flex items-center gap-1.5 z-20">
+            <button type="button" onclick="scrollBoxToTop('txScrollBox')" title="Ke paling atas"
+              class="w-9 h-9 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white shadow-md flex items-center justify-center text-xs transition active:scale-95">
+              <i class="fa-solid fa-arrow-up"></i>
+            </button>
+            <button type="button" onclick="scrollBoxToBottom('txScrollBox')" title="Ke paling bawah"
+              class="w-9 h-9 rounded-full bg-emerald-700/90 hover:bg-emerald-800 text-white shadow-md flex items-center justify-center text-xs transition active:scale-95">
+              <i class="fa-solid fa-arrow-down"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= TAB 5: DATA, TAMBAH SANTRI & CLOUD ================= -->
+    <section id="tab-data" class="tab-panel space-y-5">
+      <!-- Status Firebase -->
+      <div class="reveal bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-cloud text-sky-600"></i> Sinkronisasi Real-Time (Cloud)
+          </h2>
+          <span id="dataCloudBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Mode Lokal</span>
+        </div>
+        <p class="text-xs text-slate-500">Data tersimpan otomatis di perangkat ini, dan tersinkronisasi real-time ke semua perangkat jika Firebase aktif (termasuk Catatan Cepat &amp; Checklist).</p>
+        <div class="pt-1 flex flex-wrap gap-2 items-center">
+          <button type="button" onclick="pushLocalSeedIfNeeded()" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center gap-1.5">
+            <i class="fa-solid fa-arrows-rotate"></i> Sinkronkan Sekarang
+          </button>
+          <span id="lblLastSync" class="text-xs text-slate-400">Menyimpan di memori lokal perangkat</span>
+        </div>
+      </div>
+
+      <!-- Tambah & Impor Santri -->
+      <div class="reveal bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-5">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900 mb-3 flex items-center gap-2">
+            <i class="fa-solid fa-user-plus text-emerald-600"></i> Tambah Santri Baru
+          </h2>
+          <form id="santriForm" onsubmit="handleAddSantri(event)" class="space-y-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1">Nama Santri</label>
+              <input type="text" id="santriName" required placeholder="Nama Lengkap" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-sm">
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Saldo Awal Jajan</label>
+                <input type="number" id="santriInitial" value="0" min="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-sm">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-700 mb-1">Tabungan Awal</label>
+                <input type="number" id="santriInitialTab" value="0" min="0" class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 text-sm">
+              </div>
+            </div>
+            <button type="submit" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-2.5 rounded-lg transition text-sm flex items-center justify-center gap-2">
+              <i class="fa-solid fa-plus"></i> Tambah Santri
+            </button>
+          </form>
+        </div>
+
+        <hr class="border-slate-200">
+
+        <div class="space-y-3">
+          <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+            <i class="fa-solid fa-file-import text-emerald-600"></i> Impor Data Santri Otomatis
+          </h3>
+          <div>
+            <label class="w-full flex items-center justify-center gap-2 px-3 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-dashed border-emerald-400 rounded-xl cursor-pointer text-xs font-semibold transition">
+              <i class="fa-solid fa-file-excel text-base"></i>
+              <span>Pilih File Excel (.xlsx / .csv)</span>
+              <input type="file" id="importSantriExcel" accept=".xlsx,.xls,.csv" onchange="handleImportSantriFile(event)" class="hidden">
+            </label>
+            <p class="text-[11px] text-slate-400 mt-1">Format kolom: <b>Nama Santri</b> | <b>Saldo Jajan</b> (opsional) | <b>Tabungan</b> (opsional).</p>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Atau Paste Daftar Nama (Banyak Sekaligus)</label>
+            <textarea id="bulkSantriInput" rows="3" placeholder="Ahmad Fauzan, 300000, 50000&#10;Muhammad Rizky&#9;250000&#10;Zaidan Alfarizi" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono focus:ring-2 focus:ring-blue-500"></textarea>
+            <button type="button" onclick="handleBulkPasteSantri()" class="mt-2 w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg transition text-xs flex items-center justify-center gap-1.5">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Impor Otomatis dari Teks
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ekspor & Backup -->
+      <div class="reveal bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-database text-emerald-600"></i> Ekspor &amp; Backup Data
+        </h2>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <button type="button" onclick="exportAllExcel()" class="p-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 text-left transition">
+            <i class="fa-solid fa-file-excel text-xl text-emerald-700 mb-2"></i>
+            <div class="font-bold text-sm">Ekspor Excel</div>
+            <div class="text-[11px] text-emerald-700">Rekap + seluruh riwayat</div>
+          </button>
+          <button type="button" onclick="exportData()" class="p-4 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-900 text-left transition">
+            <i class="fa-solid fa-download text-xl text-slate-700 mb-2"></i>
+            <div class="font-bold text-sm">Backup (.json)</div>
+            <div class="text-[11px] text-slate-500">Simpan cadangan file</div>
+          </button>
+          <label class="p-4 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-900 text-left transition cursor-pointer">
+            <i class="fa-solid fa-upload text-xl text-slate-700 mb-2"></i>
+            <div class="font-bold text-sm">Pulihkan Backup</div>
+            <div class="text-[11px] text-slate-500">Muat ulang file .json</div>
+            <input type="file" id="importFile" onchange="importData(event)" class="hidden" accept=".json">
+          </label>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ================= EXPANDING LABEL BOTTOM TAB BAR / TABLET ICON RAIL ================= -->
+  <div id="railBackdrop" class="rail-backdrop" onclick="toggleRailExpand(false)" aria-hidden="true"></div>
+  <nav class="bottom-nav-wrap" aria-label="Navigasi Utama">
+    <div class="bottom-nav">
+      <button type="button" id="railBrandBtn" class="rail-brand" data-tooltip="Perluas Menu" title="Perluas Menu" aria-expanded="false" onclick="toggleRailExpand()">
+        <div class="w-10 h-10 rounded-xl bg-white text-emerald-800 flex items-center justify-center shadow-sm shrink-0">
+          <i class="fa-solid fa-wallet text-lg"></i>
+        </div>
+        <div class="rail-brand-text">
+          <span class="text-sm font-extrabold leading-tight truncate">Keuangan</span>
+          <span class="text-[10px] text-emerald-200/80 leading-tight truncate">Santri</span>
+        </div>
+      </button>
+      <!-- Tombol Cepat Khusus Tablet Icon Rail -->
+      <button type="button" class="rail-fab" data-tooltip="Catat Transaksi" title="Catat Transaksi Baru" onclick="quickOpenTxFromRail()">
+        <i class="fa-solid fa-plus"></i>
+        <span class="rail-fab-label">Transaksi Baru</span>
+      </button>
+      <button type="button" class="nav-item active" data-tab="ringkasan" data-tooltip="Ringkasan" title="Ringkasan" aria-current="page" onclick="switchTab('ringkasan')">
+        <span class="nav-icon-pill"><i class="fa-solid fa-house text-[15px]"></i></span>
+        <span class="nav-label">Ringkasan</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="transaksi" data-tooltip="Transaksi" title="Transaksi" onclick="switchTab('transaksi')">
+        <span class="nav-icon-pill"><i class="fa-solid fa-pen-to-square text-[15px]"></i></span>
+        <span class="nav-label">Transaksi</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="santri" data-tooltip="Rekap Santri" title="Rekap Santri" onclick="switchTab('santri')">
+        <span class="nav-icon-pill"><i class="fa-solid fa-users text-[15px]"></i></span>
+        <span class="nav-label">Santri</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="riwayat" data-tooltip="Riwayat Transaksi" title="Riwayat Transaksi" onclick="switchTab('riwayat')">
+        <span class="nav-icon-pill"><i class="fa-solid fa-clock-rotate-left text-[15px]"></i></span>
+        <span class="nav-label">Riwayat</span>
+      </button>
+      <div class="rail-divider" aria-hidden="true"></div>
+      <button type="button" class="nav-item" data-tab="data" data-tooltip="Data &amp; Cloud" title="Data &amp; Cloud" onclick="switchTab('data')">
+        <span class="nav-icon-pill">
+          <i class="fa-solid fa-cloud text-[15px]"></i>
+          <span id="railCloudDot" class="rail-cloud-dot bg-amber-400"></span>
+        </span>
+        <span class="nav-label">Data</span>
+      </button>
+
+      <!-- Footer khusus Tablet Icon Rail -->
+      <div class="rail-footer">
+        <div class="rail-cloud-label">
+          <span id="railFooterDot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+          <span id="railCloudLabel" class="truncate">Mode Lokal</span>
+        </div>
+        <button type="button" id="railExpandBtn" class="rail-expand-btn" onclick="toggleRailExpand()" aria-expanded="false" title="Perluas / Ciutkan Menu">
+          <span class="rail-expand-text">Ciutkan</span>
+          <i class="fa-solid fa-angles-right"></i>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- ================= FLOATING TOOLS (Catatan, Kalkulator & Back-to-Top) ================= -->
+  <div class="floating-tools fixed right-4 z-40 flex flex-col items-end gap-2 select-none">
+    <!-- Catatan Cepat -->
+    <div id="floatingNoteBox" class="hidden w-72 sm:w-80 bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-3.5 py-2.5 bg-amber-600 text-white flex items-center justify-between">
+        <div class="flex items-center gap-1.5 text-xs font-bold">
+          <i class="fa-solid fa-note-sticky"></i>
+          <span>Catatan Cepat</span>
+          <span id="noteSaveStatus" class="ml-1 text-[10px] font-normal bg-white/20 px-1.5 py-0.5 rounded">Tersimpan</span>
+        </div>
+        <button type="button" onclick="toggleFloatingNote()" class="w-6 h-6 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center text-xs"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="grid grid-cols-2 gap-1 p-1.5 bg-slate-100 border-b border-slate-200 text-xs font-bold">
+        <button type="button" id="btnNoteTabText" onclick="switchNoteTab('text')" class="py-1.5 rounded-lg bg-white text-amber-800 shadow-2xs">Teks Bebas</button>
+        <button type="button" id="btnNoteTabCheck" onclick="switchNoteTab('check')" class="py-1.5 rounded-lg text-slate-600">Checklist <span id="noteCheckTabCount" class="text-[10px] opacity-75"></span></button>
+      </div>
+      <div id="notePanelText" class="p-2.5 bg-white space-y-2">
+        <textarea id="floatingNoteTextarea" rows="5" oninput="handleNoteTextInput()" placeholder="Tulis catatan sementara..." class="w-full p-2.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-amber-500 resize-none select-text"></textarea>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="applyNoteToTxNote()" class="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">Pakai ke Keterangan</button>
+          <button type="button" onclick="copyFloatingNote()" class="py-2 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs"><i class="fa-regular fa-copy"></i></button>
+          <button type="button" onclick="clearFloatingNote()" class="py-2 px-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs"><i class="fa-solid fa-trash-can"></i></button>
+        </div>
+      </div>
+      <div id="notePanelCheck" class="hidden p-2.5 bg-white space-y-2">
+        <div class="flex gap-1.5">
+          <input type="text" id="noteTodoInput" onkeydown="if(event.key==='Enter'){event.preventDefault();addNoteTodo();}" placeholder="Tambah item pengingat..." class="flex-1 px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs select-text">
+          <button type="button" onclick="addNoteTodo()" class="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold"><i class="fa-solid fa-plus"></i></button>
+        </div>
+        <div id="noteTodoList" class="max-h-44 overflow-y-auto divide-y divide-slate-100 border border-slate-100 rounded-xl"></div>
+        <div class="flex justify-end"><button type="button" onclick="clearDoneNoteTodos()" class="text-[11px] text-rose-600 hover:underline font-semibold">Hapus selesai</button></div>
+      </div>
+    </div>
+
+    <!-- Kalkulator -->
+    <div id="floatingCalcBox" class="hidden w-64 bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-3.5 py-2.5 bg-emerald-700 text-white flex items-center justify-between">
+        <span class="text-xs font-bold"><i class="fa-solid fa-calculator mr-1"></i>Kalkulator Cepat</span>
+        <button type="button" onclick="toggleFloatingCalc()" class="w-6 h-6 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center text-xs"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-3 bg-slate-50 border-b border-slate-200 text-right">
+        <div id="calcExpression" class="text-[11px] text-slate-400 h-4 truncate font-mono"></div>
+        <div id="calcDisplay" class="text-xl font-extrabold text-slate-800 truncate font-mono">0</div>
+      </div>
+      <div class="p-2.5 grid grid-cols-4 gap-1.5 bg-white">
+        <button type="button" onclick="calcClear()" class="py-2 rounded-lg bg-rose-50 text-rose-600 font-bold text-xs">C</button>
+        <button type="button" onclick="calcBackspace()" class="py-2 rounded-lg bg-amber-50 text-amber-700 font-bold text-xs"><i class="fa-solid fa-delete-left"></i></button>
+        <button type="button" onclick="calcInput('/')" class="py-2 rounded-lg bg-emerald-50 text-emerald-700 font-bold text-sm">÷</button>
+        <button type="button" onclick="calcInput('*')" class="py-2 rounded-lg bg-emerald-50 text-emerald-700 font-bold text-sm">×</button>
+        <button type="button" onclick="calcInput('7')" class="py-2 rounded-lg bg-slate-50 border border-slate-200/70 font-bold text-sm">7</button>
+        <button type="button" onclick="calcInput('8')" class="py-2 rounded-lg bg-slate-50 border border-slate-200/70 font-bold text-sm">8</button>
+        <button type="button" onclick="calcInput('9')" class="py-2 rounded-lg bg-slate-50 border border-slate-200/70 font-bold text-sm">9</button>
+        <button type="button" onclick="calcInput('-')" class="py-2 rounded-lg bg-emerald-50 text-emerald-700 font-bold text-sm">−</button>
+        <button type="button" onclick="calcInput('4')" class="py-2 rounded-lg bg-slate-50 border border-slate-200/70 font-bold text-sm">4</button>
+        <button type="button" onclick="calcInput('5')" class="py-2 rounded-lg bg-slate-50 border border-slate-200/70 font-bold text-sm">5</button>
+        <button type="button" onclick="calcInput('6')" class="py-2 rounded-lg bg-slate-50 border border-slate-200/70 font-bold text-sm">6</button>
+        <button type="button" onclick="calcInput('+')" class="py-2 rounded-lg bg-emerald-50 text-emerald-700 font-bold text-sm">+</button>
+        <button type="button" onclick="calcInput('1')" class="py-2 rounded-lg bg-slate-50 border border-slate-200/70 font-bold text-sm">1</button>
+        <button type="button" onclick="calcInput('2')" class="py-2 rounded-lg bg-slate-50 border border-slate-200/70 font-bold text-sm">2</button>
+        <button type="button" onclick="calcInput('3')" class="py-2 rounded-lg bg-slate-50 border border-slate-200/70 font-bold text-sm">3</button>
+        <button type="button" onclick="calcCalculate()" class="row-span-2 py-2 rounded-lg bg-emerald-600 text-white font-bold text-base">=</button>
+        <button type="button" onclick="calcInput('0')" class="col-span-2 py-2 rounded-lg bg-slate-50 border border-slate-200/70 font-bold text-sm">0</button>
+        <button type="button" onclick="calcInput('000')" class="py-2 rounded-lg bg-slate-100 font-bold text-xs">000</button>
+      </div>
+      <div class="px-2.5 pb-2.5 bg-white">
+        <button type="button" onclick="applyCalcToTxAmount()" class="w-full py-2 rounded-xl bg-slate-800 text-white text-xs font-bold">Pakai Hasil ke Nominal</button>
+      </div>
+    </div>
+
+    <!-- Baris Tombol Bulat -->
+    <div class="flex items-center gap-2">
+      <button type="button" id="btnBackToTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" title="Kembali ke atas"
+        class="hidden w-11 h-11 rounded-full bg-slate-800 hover:bg-slate-900 text-white shadow-lg flex items-center justify-center text-sm transition active:scale-95">
+        <i class="fa-solid fa-arrow-up"></i>
+      </button>
+      <button type="button" onclick="toggleFloatingNote()" title="Catatan Cepat"
+        class="relative w-11 h-11 rounded-full bg-amber-500 hover:bg-amber-600 text-white shadow-lg flex items-center justify-center text-base transition active:scale-95">
+        <i class="fa-solid fa-note-sticky"></i>
+        <span id="noteFloatingBadge" class="hidden absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-slate-900 text-white text-[10px] font-extrabold flex items-center justify-center border-2 border-white">0</span>
+      </button>
+      <button type="button" onclick="toggleFloatingCalc()" title="Kalkulator"
+        class="w-11 h-11 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg flex items-center justify-center text-base transition active:scale-95">
+        <i class="fa-solid fa-calculator"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal Edit Santri -->
+  <div id="editSantriModal" onclick="if(event.target === this) closeEditModal()" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 class="text-lg font-bold text-slate-800">Edit Data Santri</h3>
+        <button type="button" onclick="closeEditModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <form onsubmit="handleSaveEditSantri(event)" class="space-y-4 text-sm">
+        <input type="hidden" id="editSantriId">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Nama Lengkap Santri</label>
+          <input type="text" id="editSantriName" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Saldo Awal Uang Jajan (Rp)</label>
+          <input type="number" id="editSantriInitial" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeEditModal()" class="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-lg">Batal</button>
+          <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Edit Transaksi -->
+  <div id="editTxModal" onclick="if(event.target === this) closeEditTxModal()" class="fixed inset-0 bg-black/55 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+      <div class="px-5 py-3.5 bg-emerald-700 text-white flex items-center justify-between">
+        <span class="font-bold text-sm"><i class="fa-solid fa-pen-to-square mr-1.5"></i>Edit Transaksi</span>
+        <button type="button" onclick="closeEditTxModal()" class="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-xs"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="handleSaveEditTx(event)" class="p-5 space-y-3.5 text-xs">
+        <input type="hidden" id="editTxId">
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Nama Santri</label>
+          <select id="editTxSantriId" required class="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm font-medium"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Rekening</label>
+            <select id="editTxAccount" onchange="handleEditTxAccountChange()" required class="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm">
+              <option value="jajan">Uang Jajan</option>
+              <option value="tabungan">Tabungan</option>
+              <option value="kas">Kas / Kegiatan</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Jenis</label>
+            <select id="editTxType" required class="w-full px-3 py-2.5 rounded-lg border border-slate-300 bg-white text-sm disabled:bg-slate-100">
+              <option value="masuk">Masuk / Setor</option>
+              <option value="keluar">Keluar / Tarik</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Nominal (Rp)</label>
+          <div class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border-2 border-emerald-500 bg-white">
+            <span class="text-base font-extrabold text-slate-400">Rp</span>
+            <input type="text" id="editTxAmount" inputmode="numeric" oninput="handleCurrencyInput(this)" required class="w-full bg-transparent border-0 p-0 focus:outline-none text-lg font-extrabold tnum">
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Tanggal &amp; Waktu</label>
+          <input type="datetime-local" id="editTxDate" required class="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm">
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Keterangan</label>
+          <input type="text" id="editTxNote" class="w-full px-3 py-2.5 rounded-lg border border-slate-300 text-sm">
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeEditTxModal()" class="px-4 py-2 rounded-lg border border-slate-300 bg-slate-50 font-semibold">Batal</button>
+          <button type="submit" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi Custom -->
+  <div id="confirmModal" class="fixed inset-0 bg-black/55 hidden items-center justify-center z-[60] p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div class="space-y-1">
+          <h3 class="font-bold text-slate-900 text-sm" id="confirmTitle">Konfirmasi</h3>
+          <p class="text-xs text-slate-600 whitespace-pre-line" id="confirmText">Apakah Anda yakin?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" id="confirmCancelBtn" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">Batal</button>
+        <button type="button" id="confirmOkBtn" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= LOGIKA UTAMA + FIREBASE DINAMIS ================= -->
+  <script>
+    // Jika ingin dipakai mandiri di luar editor (HP/Tablet/PC), tempel objek firebaseConfig Anda di bawah ini:
+    const firebaseConfig = {
+  apiKey: "AIzaSyA4nzXpi4cE99kUkbkeqLN8XnmoL4wco4I",
+  authDomain: "keuangan-santri-de012.firebaseapp.com",
+  projectId: "keuangan-santri-de012",
+  storageBucket: "keuangan-santri-de012.firebasestorage.app",
+  messagingSenderId: "48476491772",
+  appId: "1:48476491772:web:48619721d2989f7193ec79"
+};
+    */
+
+    const DEFAULT_SANTRI = [
+      { id: '1', name: 'A. Zidan Atiq', initial: 400000 },
+      { id: '2', name: 'Abid Khoiron Akram', initial: 300000 },
+      { id: '3', name: 'Alegra Maunthama', initial: 300000 },
+      { id: '4', name: 'Alif Maulana', initial: 500000 },
+      { id: '5', name: 'Kholid Darmadi', initial: 400000 }
+    ];
+
+    const NOTE_STORAGE_KEY = 'santri_quick_notes_v1';
+
+    function safeLoadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    let santriList = safeLoadJSON('santri_data', null);
+    if (!Array.isArray(santriList) || santriList.length === 0) {
+      santriList = DEFAULT_SANTRI.map(s => ({ ...s }));
+    } else {
+      santriList = santriList.map(s => ({
+        id: String(s.id),
+        name: String(s.name || ''),
+        initial: Number(s.initial) || 0
+      }));
+    }
+
+    let txList = safeLoadJSON('tx_data', []);
+    if (!Array.isArray(txList)) txList = [];
+    else {
+      txList = txList.map(t => ({
+        id: String(t.id),
+        date: String(t.date),
+        santriId: String(t.santriId),
+        account: String(t.account || 'jajan'),
+        type: String(t.type || 'keluar'),
+        amount: Number(t.amount) || 0,
+        note: String(t.note || '')
+      })).sort((a, b) => new Date(b.date) - new Date(a.date));
+    }
+
+    let quickNoteState = safeLoadJSON(NOTE_STORAGE_KEY, {
+      activeTab: 'text',
+      text: '',
+      todos: [],
+      updatedAt: 0
+    });
+    if (!quickNoteState || typeof quickNoteState !== 'object') {
+      quickNoteState = { activeTab: 'text', text: '', todos: [], updatedAt: 0 };
+    }
+    if (!Array.isArray(quickNoteState.todos)) quickNoteState.todos = [];
+
+    let txTargetMode = 'single';
+    let transferDirection = 'jajan-to-tab';
+    let santriFilter = 'semua';
+
+    const MAX_UNDO_STEPS = 25;
+    let undoStack = [];
+    let toastTimeout = null;
+    let dropdownMatches = [];
+    let dropdownActiveIndex = -1;
+    let peerDropdownMatches = [];
+    let peerDropdownActiveIndex = -1;
+
+    // Firebase state
+    let db = null;
+    let fs = null;
+    let auth = null;
+    let currentUser = null;
+    let isCloudLive = false;
+    let appId = typeof __app_id !== 'undefined' ? String(__app_id) : 'keuangan-santri-default';
+    let noteSaveTimer = null;
+    let noteCloudTimer = null;
+
+    function persistLocalData() {
+      try {
+        localStorage.setItem('santri_data', JSON.stringify(santriList));
+        localStorage.setItem('tx_data', JSON.stringify(txList));
+      } catch (e) {
+        console.warn('Gagal menyimpan cache lokal:', e);
+      }
+    }
+
+    // ==================== CUSTOM CONFIRM ====================
+    function showConfirm(message, title = 'Konfirmasi') {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('confirmModal');
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmText').textContent = message;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        const okBtn = document.getElementById('confirmOkBtn');
+        const cancelBtn = document.getElementById('confirmCancelBtn');
+
+        const cleanup = (val) => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          okBtn.onclick = null;
+          cancelBtn.onclick = null;
+          resolve(val);
+        };
+        okBtn.onclick = () => cleanup(true);
+        cancelBtn.onclick = () => cleanup(false);
+      });
+    }
+
+    // ==================== FORMATTERS ====================
+    function sameId(a, b) { return String(a) === String(b); }
+    function escapeHtml(str) {
+      return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    }
+    function formatDotsID(val) {
+      const n = Math.max(0, Math.floor(Number(val) || 0));
+      return n === 0 ? '' : String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+    function parseRupiahNumber(val) {
+      const digits = String(val ?? '').replace(/\D/g, '');
+      return digits ? parseInt(digits, 10) : 0;
+    }
+    function parseNumberClean(val) {
+      if (typeof val === 'number') return isFinite(val) ? val : 0;
+      if (!val) return 0;
+      const cleaned = String(val).replace(/[^0-9-]/g, '');
+      return parseFloat(cleaned) || 0;
+    }
+    function setCurrencyInputValue(inputOrId, numericVal) {
+      const input = typeof inputOrId === 'string' ? document.getElementById(inputOrId) : inputOrId;
+      if (input) input.value = formatDotsID(numericVal);
+    }
+    function handleCurrencyInput(input) {
+      if (input) input.value = formatDotsID(parseRupiahNumber(input.value));
+    }
+    function formatRp(val) {
+      const num = Number(val) || 0;
+      return `${num < 0 ? '-' : ''}Rp ${String(Math.abs(Math.round(num))).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}`;
+    }
+    function formatDate(isoStr) {
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return '-';
+      return d.toLocaleDateString('id-ID', { day:'2-digit', month:'short', year:'numeric' }) + ' ' +
+             d.toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit' });
+    }
+    function toLocalDateTimeInputValue(isoStr) {
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return '';
+      return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    }
+
+    // ==================== TOAST & UNDO ====================
+    function updateUndoUI() {
+      const count = undoStack.length;
+      const btnHeader = document.getElementById('btnUndoHeader');
+      const btnRiwayat = document.getElementById('btnUndoRiwayat');
+      const badge = document.getElementById('undoCountBadge');
+
+      if (btnHeader) btnHeader.disabled = count === 0;
+      if (btnRiwayat) btnRiwayat.disabled = count === 0;
+
+      if (badge) {
+        badge.classList.toggle('hidden', count === 0);
+        badge.textContent = String(count);
+      }
+    }
+
+    function pushUndoSnapshot(label) {
+      undoStack.push({
+        label,
+        santriList: JSON.parse(JSON.stringify(santriList)),
+        txList: JSON.parse(JSON.stringify(txList))
+      });
+      if (undoStack.length > MAX_UNDO_STEPS) undoStack.shift();
+      updateUndoUI();
+    }
+
+    function showToast(message, showUndo = false, variant = 'info') {
+      const toast = document.getElementById('toastBar');
+      const msgEl = document.getElementById('toastMessage');
+      const undoBtn = document.getElementById('toastUndoBtn');
+      const iconEl = document.getElementById('toastIcon');
+      if (!toast || !msgEl) return;
+
+      msgEl.textContent = message;
+      if (iconEl) {
+        if (variant === 'error') {
+          iconEl.className = 'fa-solid fa-circle-exclamation text-rose-400 text-base shrink-0';
+        } else {
+          iconEl.className = 'fa-solid fa-circle-info text-emerald-400 text-base shrink-0';
+        }
+      }
+      if (undoBtn) {
+        undoBtn.classList.toggle('hidden', !(showUndo && undoStack.length > 0));
+      }
+
+      toast.classList.remove('hidden');
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 5500);
+    }
+
+    function hideToast() {
+      const toast = document.getElementById('toastBar');
+      if (toast) toast.classList.add('hidden');
+      if (toastTimeout) clearTimeout(toastTimeout);
+    }
+
+    async function handleUndo() {
+      if (undoStack.length === 0) return;
+      const prev = undoStack.pop();
+      santriList = prev.santriList;
+      txList = prev.txList;
+      updateUndoUI();
+      persistLocalData();
+      render();
+      if (isCloudLive) {
+        await syncFullStateToCloud();
+      }
+      showToast(`Undo berhasil: "${prev.label}" dibatalkan.`, false);
+    }
+
+    // ==================== TAB NAVIGATION & SCROLL REVEAL ====================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      const target = document.getElementById(`tab-${tabName}`);
+      if (target) target.classList.add('active');
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle('active', isActive);
+        if (isActive) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+      });
+
+      if (window.innerWidth < 900 && document.body.classList.contains('rail-expanded')) {
+        toggleRailExpand(false);
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      triggerScrollReveal();
+    }
+
+    function toggleRailExpand(forceState) {
+      const shouldExpand = typeof forceState === 'boolean'
+        ? forceState
+        : !document.body.classList.contains('rail-expanded');
+      document.body.classList.toggle('rail-expanded', shouldExpand);
+
+      const btn = document.getElementById('railExpandBtn');
+      if (btn) {
+        btn.setAttribute('aria-expanded', String(shouldExpand));
+        btn.setAttribute('title', shouldExpand ? 'Ciutkan Menu' : 'Perluas Menu');
+      }
+      const brandBtn = document.getElementById('railBrandBtn');
+      if (brandBtn) {
+        brandBtn.setAttribute('aria-expanded', String(shouldExpand));
+        brandBtn.setAttribute('title', shouldExpand ? 'Ciutkan Menu' : 'Perluas Menu');
+        brandBtn.setAttribute('data-tooltip', shouldExpand ? 'Ciutkan Menu' : 'Perluas Menu');
+      }
+      const backdrop = document.getElementById('railBackdrop');
+      if (backdrop) {
+        backdrop.setAttribute('aria-hidden', String(!shouldExpand));
+      }
+    }
+
+    function quickOpenTxFromRail() {
+      switchTab('transaksi');
+      setTimeout(() => {
+        const input = document.getElementById('txSantriInput');
+        if (input && txTargetMode === 'single') input.focus();
+      }, 220);
+    }
+
+    function isTabletRailViewport() {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (w < 600 || h < 450) return false;
+      const isCoarseOrNoHover = window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(hover: none)').matches;
+      return w <= 1280 || (w <= 1600 && isCoarseOrNoHover);
+    }
+
+    function scrollBoxToTop(boxId) {
+      const el = document.getElementById(boxId);
+      if (el) el.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function scrollBoxToBottom(boxId) {
+      const el = document.getElementById(boxId);
+      if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    }
+
+    const revealObserver = typeof IntersectionObserver !== 'undefined'
+      ? new IntersectionObserver((entries) => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) entry.target.classList.add('visible');
+          });
+        }, { threshold: 0.05 })
+      : null;
+
+    function triggerScrollReveal() {
+      const activePanel = document.querySelector('.tab-panel.active');
+      document.querySelectorAll('.reveal').forEach(el => {
+        if (revealObserver) revealObserver.observe(el);
+        if ((activePanel && activePanel.contains(el)) || !revealObserver) {
+          el.classList.add('visible');
+        } else {
+          const rect = el.getBoundingClientRect();
+          if (rect.top < window.innerHeight) el.classList.add('visible');
+        }
+      });
+    }
+
+    window.addEventListener('resize', () => {
+      if (!isTabletRailViewport()) toggleRailExpand(false);
+    }, { passive: true });
+
+    window.addEventListener('scroll', () => {
+      const btn = document.getElementById('btnBackToTop');
+      if (btn) btn.classList.toggle('hidden', window.scrollY < 260);
+    }, { passive: true });
+
+    // ==================== FIREBASE REAL-TIME SYNC ====================
+    function setCloudStatus(state, label) {
+      const dot = document.getElementById('cloudStatusDot');
+      const railDot = document.getElementById('railCloudDot');
+      const railFooterDot = document.getElementById('railFooterDot');
+      const railCloudLabel = document.getElementById('railCloudLabel');
+      const txt = document.getElementById('cloudStatusText');
+      const badge = document.getElementById('dataCloudBadge');
+      if (txt) txt.textContent = label;
+      if (badge) badge.textContent = label;
+      if (railCloudLabel) railCloudLabel.textContent = label;
+
+      if (state === 'live') {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 dot-live';
+        if (railDot) railDot.className = 'rail-cloud-dot bg-emerald-400 dot-live';
+        if (railFooterDot) railFooterDot.className = 'w-2 h-2 rounded-full bg-emerald-400 dot-live shrink-0';
+        if (badge) badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+      } else if (state === 'error') {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        if (railDot) railDot.className = 'rail-cloud-dot bg-rose-500';
+        if (railFooterDot) railFooterDot.className = 'w-2 h-2 rounded-full bg-rose-500 shrink-0';
+        if (badge) badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800';
+      } else {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        if (railDot) railDot.className = 'rail-cloud-dot bg-amber-400';
+        if (railFooterDot) railFooterDot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+        if (badge) badge.className = 'px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800';
+      }
+    }
+
+    function updateLastSyncLabel() {
+      const el = document.getElementById('lblLastSync');
+      if (!el) return;
+      el.textContent = 'Update: ' + new Date().toLocaleTimeString('id-ID', {
+        hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+    }
+
+    function getSantriCol() {
+      return fs.collection(db, 'artifacts', appId, 'public', 'data', 'santri');
+    }
+
+    function getTxCol() {
+      return fs.collection(db, 'artifacts', appId, 'public', 'data', 'tx');
+    }
+
+    function getNoteDocRef() {
+      return fs.doc(db, 'artifacts', appId, 'public', 'data', 'notes', 'shared');
+    }
+
+    async function commitOpsInChunks(ops) {
+      if (!isCloudLive || !db || !fs || ops.length === 0) return;
+      const CHUNK_SIZE = 400;
+      for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
+        const batch = fs.writeBatch(db);
+        const slice = ops.slice(i, i + CHUNK_SIZE);
+        slice.forEach(op => {
+          if (op.kind === 'set') batch.set(op.ref, op.data);
+          else if (op.kind === 'delete') batch.delete(op.ref);
+        });
+        await batch.commit();
+      }
+      updateLastSyncLabel();
+    }
+
+    async function cloudUpsertSantri(santriObj) {
+      if (!isCloudLive) return;
+      try {
+        await fs.setDoc(fs.doc(getSantriCol(), String(santriObj.id)), {
+          id: String(santriObj.id),
+          name: String(santriObj.name),
+          initial: Number(santriObj.initial) || 0
+        });
+        updateLastSyncLabel();
+      } catch (err) {
+        console.error('Gagal simpan santri ke Firebase:', err);
+        showToast('Gagal sinkronisasi santri ke Cloud.', false, 'error');
+      }
+    }
+
+    async function cloudDeleteSantri(santriId, relatedTxIds) {
+      if (!isCloudLive) return;
+      try {
+        const ops = [{ kind: 'delete', ref: fs.doc(getSantriCol(), String(santriId)) }];
+        relatedTxIds.forEach(tid => {
+          ops.push({ kind: 'delete', ref: fs.doc(getTxCol(), String(tid)) });
+        });
+        await commitOpsInChunks(ops);
+      } catch (err) {
+        console.error('Gagal hapus santri dari Firebase:', err);
+        showToast('Gagal hapus santri dari Cloud.', false, 'error');
+      }
+    }
+
+    async function cloudAddTxBatch(txArray) {
+      if (!isCloudLive || !txArray.length) return;
+      try {
+        const ops = txArray.map(t => ({
+          kind: 'set',
+          ref: fs.doc(getTxCol(), String(t.id)),
+          data: {
+            id: String(t.id),
+            date: String(t.date),
+            santriId: String(t.santriId),
+            account: String(t.account),
+            type: String(t.type),
+            amount: Number(t.amount) || 0,
+            note: String(t.note || '')
+          }
+        }));
+        await commitOpsInChunks(ops);
+      } catch (err) {
+        console.error('Gagal simpan transaksi ke Firebase:', err);
+        showToast('Gagal sinkronisasi transaksi ke Cloud.', false, 'error');
+      }
+    }
+
+    async function cloudDeleteTx(txId) {
+      if (!isCloudLive) return;
+      try {
+        await fs.deleteDoc(fs.doc(getTxCol(), String(txId)));
+        updateLastSyncLabel();
+      } catch (err) {
+        console.error('Gagal hapus transaksi dari Firebase:', err);
+        showToast('Gagal hapus transaksi dari Cloud.', false, 'error');
+      }
+    }
+
+    async function cloudClearAllTx(txIds) {
+      if (!isCloudLive || !txIds.length) return;
+      try {
+        const ops = txIds.map(id => ({ kind: 'delete', ref: fs.doc(getTxCol(), String(id)) }));
+        await commitOpsInChunks(ops);
+      } catch (err) {
+        console.error('Gagal hapus semua transaksi dari Firebase:', err);
+        showToast('Gagal menghapus semua transaksi di Cloud.', false, 'error');
+      }
+    }
+
+    async function syncFullStateToCloud() {
+      if (!isCloudLive) return;
+      try {
+        const [santriSnap, txSnap] = await Promise.all([
+          fs.getDocs(getSantriCol()),
+          fs.getDocs(getTxCol())
+        ]);
+        const currentSantriIds = new Set(santriList.map(s => String(s.id)));
+        const currentTxIds = new Set(txList.map(t => String(t.id)));
+        const ops = [];
+
+        santriSnap.forEach(d => {
+          if (!currentSantriIds.has(String(d.id))) {
+            ops.push({ kind: 'delete', ref: d.ref });
+          }
+        });
+        txSnap.forEach(d => {
+          if (!currentTxIds.has(String(d.id))) {
+            ops.push({ kind: 'delete', ref: d.ref });
+          }
+        });
+        santriList.forEach(s => {
+          ops.push({
+            kind: 'set',
+            ref: fs.doc(getSantriCol(), String(s.id)),
+            data: { id: String(s.id), name: String(s.name), initial: Number(s.initial) || 0 }
+          });
+        });
+        txList.forEach(t => {
+          ops.push({
+            kind: 'set',
+            ref: fs.doc(getTxCol(), String(t.id)),
+            data: {
+              id: String(t.id),
+              date: String(t.date),
+              santriId: String(t.santriId),
+              account: String(t.account),
+              type: String(t.type),
+              amount: Number(t.amount) || 0,
+              note: String(t.note || '')
+            }
+          });
+        });
+        await commitOpsInChunks(ops);
+      } catch (err) {
+        console.error('Gagal sinkronisasi penuh:', err);
+        showToast('Gagal sinkronisasi penuh ke Cloud.', false, 'error');
+      }
+    }
+
+    async function pushLocalSeedIfNeeded() {
+      if (!isCloudLive) {
+        showToast('Saat ini berjalan di Mode Lokal (konfigurasi Firebase belum terhubung).', false, 'error');
+        return;
+      }
+      const ok = await showConfirm(
+        `Unggah & sinkronkan ${santriList.length} santri, ${txList.length} transaksi, dan catatan saat ini ke Firebase?`,
+        'Sinkronkan Data'
+      );
+      if (!ok) return;
+      await syncFullStateToCloud();
+      await saveNoteToCloud(true);
+      showToast('Sinkronisasi ke Firebase selesai.', false);
+    }
+
+    async function initFirebase() {
+      let firebaseConfig = null;
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        try {
+          firebaseConfig = typeof __firebase_config === 'string'
+            ? JSON.parse(__firebase_config)
+            : __firebase_config;
+        } catch (e) {
+          console.error('Format __firebase_config tidak valid:', e);
+        }
+      } else if (MANUAL_FIREBASE_CONFIG && MANUAL_FIREBASE_CONFIG.apiKey) {
+        firebaseConfig = MANUAL_FIREBASE_CONFIG;
+      }
+
+      if (!firebaseConfig) {
+        setCloudStatus('offline', 'Mode Lokal');
+        return;
+      }
+
+      setCloudStatus('connecting', 'Menghubungkan...');
+      try {
+        const [appMod, authMod, fsMod] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
+        ]);
+        fs = fsMod;
+        const app = appMod.initializeApp(firebaseConfig);
+        auth = authMod.getAuth(app);
+        db = fsMod.getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await authMod.signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await authMod.signInAnonymously(auth);
+        }
+
+        currentUser = auth.currentUser;
+        if (!currentUser) throw new Error('Login Anonymous gagal');
+
+        isCloudLive = true;
+        setCloudStatus('live', 'Firebase Live');
+        updateLastSyncLabel();
+
+        let firstSantriSnap = true;
+        fs.onSnapshot(getSantriCol(), (snap) => {
+          const remote = [];
+          snap.forEach(d => {
+            const data = d.data();
+            remote.push({
+              id: String(data.id ?? d.id),
+              name: String(data.name || ''),
+              initial: Number(data.initial) || 0
+            });
+          });
+          if (firstSantriSnap && remote.length === 0 && santriList.length > 0) {
+            firstSantriSnap = false;
+            showToast('Cloud kosong. Klik "Sinkronkan Sekarang" di menu Data untuk mengunggah data lokal.', false);
+            return;
+          }
+          firstSantriSnap = false;
+          santriList = remote;
+          persistLocalData();
+          render();
+          updateLastSyncLabel();
+        }, (err) => {
+          console.error('Snapshot santri error:', err);
+          setCloudStatus('error', 'Error Cloud');
+        });
+
+        let firstTxSnap = true;
+        fs.onSnapshot(getTxCol(), (snap) => {
+          const remote = [];
+          snap.forEach(d => {
+            const data = d.data();
+            remote.push({
+              id: String(data.id ?? d.id),
+              date: String(data.date),
+              santriId: String(data.santriId),
+              account: String(data.account || 'jajan'),
+              type: String(data.type || 'keluar'),
+              amount: Number(data.amount) || 0,
+              note: String(data.note || '')
+            });
+          });
+          if (firstTxSnap && remote.length === 0 && txList.length > 0) {
+            firstTxSnap = false;
+            return;
+          }
+          firstTxSnap = false;
+          txList = remote.sort((a, b) => new Date(b.date) - new Date(a.date));
+          persistLocalData();
+          render();
+          updateLastSyncLabel();
+        }, (err) => {
+          console.error('Snapshot tx error:', err);
+          setCloudStatus('error', 'Error Cloud');
+        });
+
+        // Sinkronisasi real-time Catatan Cepat & Checklist
+        fs.onSnapshot(getNoteDocRef(), (snap) => {
+          if (!snap.exists()) return;
+          const data = snap.data() || {};
+          const remoteUpdatedAt = Number(data.updatedAt) || 0;
+          const localUpdatedAt = Number(quickNoteState.updatedAt) || 0;
+          if (remoteUpdatedAt < localUpdatedAt) return;
+
+          quickNoteState.text = String(data.text || '');
+          quickNoteState.todos = Array.isArray(data.todos) ? data.todos.map(item => ({
+            id: String(item.id),
+            text: String(item.text || ''),
+            done: Boolean(item.done)
+          })) : [];
+          quickNoteState.updatedAt = remoteUpdatedAt;
+
+          localStorage.setItem(NOTE_STORAGE_KEY, JSON.stringify(quickNoteState));
+          const ta = document.getElementById('floatingNoteTextarea');
+          if (ta && document.activeElement !== ta) {
+            ta.value = quickNoteState.text;
+          }
+          renderNoteTodos();
+          updateNoteBadges();
+          const statusEl = document.getElementById('noteSaveStatus');
+          if (statusEl) statusEl.textContent = 'Tersinkron';
+        }, (err) => {
+          console.warn('Snapshot catatan error:', err);
+        });
+      } catch (err) {
+        console.error('Gagal menginisialisasi Firebase:', err);
+        isCloudLive = false;
+        setCloudStatus('offline', 'Mode Lokal');
+        const lbl = document.getElementById('lblLastSync');
+        if (lbl) lbl.textContent = 'Gagal konek Firebase — berjalan di memori lokal';
+      }
+    }
+
+    // ==================== PENCARIAN NAMA SANTRI (PENGIRIM & PENERIMA) ====================
+    function getScoredSantriMatches(query) {
+      const q = (query || '').trim().toLowerCase();
+      const sorted = [...santriList].sort((a, b) => a.name.localeCompare(b.name));
+      if (!q) return sorted.slice(0, 12);
+      const startsWith = sorted.filter(s => s.name.toLowerCase().startsWith(q));
+      const includesOnly = sorted.filter(s => !s.name.toLowerCase().startsWith(q) && s.name.toLowerCase().includes(q));
+      return [...startsWith, ...includesOnly].slice(0, 15);
+    }
+
+    function updateSelectedSantriHint() {
+      const inputEl = document.getElementById('txSantriInput');
+      const btnClear = document.getElementById('btnClearTxSantri');
+      const hintEl = document.getElementById('selectedSantriSaldoHint');
+      if (!inputEl) return;
+
+      const inputVal = inputEl.value.trim().toLowerCase();
+      if (btnClear) btnClear.classList.toggle('hidden', inputVal.length === 0);
+      if (!hintEl) return;
+
+      if (!inputVal) { hintEl.textContent = ''; return; }
+      const exact = santriList.find(s => s.name.toLowerCase() === inputVal);
+      if (exact) {
+        const sum = getSantriSummary(exact);
+        hintEl.textContent = `Jajan: ${formatRp(sum.saldoJajan)} • Tab: ${formatRp(sum.totalTabungan)}`;
+      } else {
+        hintEl.textContent = '';
+      }
+    }
+
+    function renderSantriDropdown() {
+      const dropdown = document.getElementById('txSantriDropdown');
+      const query = document.getElementById('txSantriInput').value;
+      dropdownMatches = getScoredSantriMatches(query);
+
+      if (dropdownMatches.length === 0) {
+        dropdown.innerHTML = `<div class="px-3 py-2.5 text-xs text-slate-400">Nama santri "${escapeHtml(query)}" tidak ditemukan.</div>`;
+        dropdown.classList.remove('hidden');
+        return;
+      }
+
+      if (dropdownActiveIndex >= dropdownMatches.length) dropdownActiveIndex = 0;
+      dropdown.innerHTML = dropdownMatches.map((s, idx) => {
+        const sum = getSantriSummary(s);
+        const activeClass = idx === dropdownActiveIndex ? 'bg-emerald-50 text-emerald-900' : 'hover:bg-slate-50 text-slate-800';
+        const saldoColor = sum.saldoJajan < 0 ? 'text-rose-600' : 'text-emerald-700';
+        return `
+          <button type="button" onmousedown="selectSantriFromDropdown('${escapeHtml(s.id)}')"
+            class="w-full px-3 py-2 text-left flex justify-between items-center gap-2 text-xs transition ${activeClass}">
+            <span class="font-medium truncate">${escapeHtml(s.name)}</span>
+            <span class="font-semibold shrink-0 ${saldoColor}">${formatRp(sum.saldoJajan)}</span>
+          </button>`;
+      }).join('');
+      dropdown.classList.remove('hidden');
+    }
+
+    function openSantriDropdown() {
+      dropdownActiveIndex = 0;
+      renderSantriDropdown();
+    }
+
+    function filterSantriDropdown() {
+      dropdownActiveIndex = 0;
+      updateSelectedSantriHint();
+      renderSantriDropdown();
+    }
+
+    function selectSantriFromDropdown(santriId) {
+      const santri = santriList.find(s => sameId(s.id, santriId));
+      if (!santri) return;
+      const inputEl = document.getElementById('txSantriInput');
+      inputEl.value = santri.name;
+      document.getElementById('txSantriDropdown').classList.add('hidden');
+      updateSelectedSantriHint();
+      inputEl.classList.add('ring-2', 'ring-emerald-500', 'bg-emerald-50');
+      setTimeout(() => inputEl.classList.remove('ring-2', 'ring-emerald-500', 'bg-emerald-50'), 1100);
+      if (txTypeIsPeerTransfer()) {
+        document.getElementById('txPeerSantriInput').focus();
+      } else {
+        document.getElementById('txAmount').focus();
+      }
+    }
+
+    function clearTxSantriInput() {
+      document.getElementById('txSantriInput').value = '';
+      updateSelectedSantriHint();
+      openSantriDropdown();
+      document.getElementById('txSantriInput').focus();
+    }
+
+    function handleSantriInputKeydown(e) {
+      const dropdown = document.getElementById('txSantriDropdown');
+      if (dropdown.classList.contains('hidden')) {
+        if (e.key === 'ArrowDown') { e.preventDefault(); openSantriDropdown(); }
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (dropdownMatches.length > 0) {
+          dropdownActiveIndex = (dropdownActiveIndex + 1) % dropdownMatches.length;
+          renderSantriDropdown();
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (dropdownMatches.length > 0) {
+          dropdownActiveIndex = (dropdownActiveIndex - 1 + dropdownMatches.length) % dropdownMatches.length;
+          renderSantriDropdown();
+        }
+      } else if (e.key === 'Enter' && dropdownMatches.length > 0) {
+        e.preventDefault();
+        const picked = dropdownMatches[dropdownActiveIndex >= 0 ? dropdownActiveIndex : 0];
+        if (picked) selectSantriFromDropdown(picked.id);
+      } else if (e.key === 'Escape') {
+        dropdown.classList.add('hidden');
+      }
+    }
+
+    // Penerima Transfer Antar Teman
+    function updatePeerSantriHint() {
+      const inputEl = document.getElementById('txPeerSantriInput');
+      const btnClear = document.getElementById('btnClearPeerSantri');
+      const hintEl = document.getElementById('peerSantriSaldoHint');
+      if (!inputEl) return;
+
+      const inputVal = inputEl.value.trim().toLowerCase();
+      if (btnClear) btnClear.classList.toggle('hidden', inputVal.length === 0);
+      if (!hintEl) return;
+
+      if (!inputVal) { hintEl.textContent = ''; return; }
+      const exact = santriList.find(s => s.name.toLowerCase() === inputVal);
+      if (exact) {
+        const sum = getSantriSummary(exact);
+        hintEl.textContent = `Jajan: ${formatRp(sum.saldoJajan)} • Tab: ${formatRp(sum.totalTabungan)}`;
+      } else {
+        hintEl.textContent = '';
+      }
+    }
+
+    function renderPeerDropdown() {
+      const dropdown = document.getElementById('txPeerDropdown');
+      const query = document.getElementById('txPeerSantriInput').value;
+      const senderName = document.getElementById('txSantriInput').value.trim().toLowerCase();
+      peerDropdownMatches = getScoredSantriMatches(query).filter(s => s.name.toLowerCase() !== senderName);
+
+      if (peerDropdownMatches.length === 0) {
+        dropdown.innerHTML = `<div class="px-3 py-2.5 text-xs text-slate-400">Tidak ada penerima lain yang cocok.</div>`;
+        dropdown.classList.remove('hidden');
+        return;
+      }
+
+      if (peerDropdownActiveIndex >= peerDropdownMatches.length) peerDropdownActiveIndex = 0;
+      dropdown.innerHTML = peerDropdownMatches.map((s, idx) => {
+        const sum = getSantriSummary(s);
+        const activeClass = idx === peerDropdownActiveIndex ? 'bg-sky-50 text-sky-900' : 'hover:bg-slate-50 text-slate-800';
+        const saldoColor = sum.saldoJajan < 0 ? 'text-rose-600' : 'text-emerald-700';
+        return `
+          <button type="button" onmousedown="selectPeerFromDropdown('${escapeHtml(s.id)}')"
+            class="w-full px-3 py-2 text-left flex justify-between items-center gap-2 text-xs transition ${activeClass}">
+            <span class="font-medium truncate">${escapeHtml(s.name)}</span>
+            <span class="font-semibold shrink-0 ${saldoColor}">${formatRp(sum.saldoJajan)}</span>
+          </button>`;
+      }).join('');
+      dropdown.classList.remove('hidden');
+    }
+
+    function openPeerDropdown() {
+      peerDropdownActiveIndex = 0;
+      renderPeerDropdown();
+    }
+
+    function filterPeerDropdown() {
+      peerDropdownActiveIndex = 0;
+      updatePeerSantriHint();
+      renderPeerDropdown();
+    }
+
+    function selectPeerFromDropdown(santriId) {
+      const santri = santriList.find(s => sameId(s.id, santriId));
+      if (!santri) return;
+      document.getElementById('txPeerSantriInput').value = santri.name;
+      document.getElementById('txPeerDropdown').classList.add('hidden');
+      updatePeerSantriHint();
+      document.getElementById('txAmount').focus();
+    }
+
+    function clearPeerSantriInput() {
+      document.getElementById('txPeerSantriInput').value = '';
+      updatePeerSantriHint();
+      openPeerDropdown();
+      document.getElementById('txPeerSantriInput').focus();
+    }
+
+    function handlePeerInputKeydown(e) {
+      const dropdown = document.getElementById('txPeerDropdown');
+      if (dropdown.classList.contains('hidden')) {
+        if (e.key === 'ArrowDown') { e.preventDefault(); openPeerDropdown(); }
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (peerDropdownMatches.length > 0) {
+          peerDropdownActiveIndex = (peerDropdownActiveIndex + 1) % peerDropdownMatches.length;
+          renderPeerDropdown();
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (peerDropdownMatches.length > 0) {
+          peerDropdownActiveIndex = (peerDropdownActiveIndex - 1 + peerDropdownMatches.length) % peerDropdownMatches.length;
+          renderPeerDropdown();
+        }
+      } else if (e.key === 'Enter' && peerDropdownMatches.length > 0) {
+        e.preventDefault();
+        const picked = peerDropdownMatches[peerDropdownActiveIndex >= 0 ? peerDropdownActiveIndex : 0];
+        if (picked) selectPeerFromDropdown(picked.id);
+      } else if (e.key === 'Escape') {
+        dropdown.classList.add('hidden');
+      }
+    }
+
+    function clearSearchSantri() {
+      document.getElementById('searchSantri').value = '';
+      renderSantriTable();
+    }
+
+    function clearFilterTxSantri() {
+      document.getElementById('filterTxSantri').value = '';
+      renderTxTable();
+    }
+
+    function quickTx(id) {
+      const santri = santriList.find(s => sameId(s.id, id));
+      if (!santri) {
+        showToast('Data santri tidak ditemukan.', false, 'error');
+        return;
+      }
+      switchTab('transaksi');
+      if (txTargetMode === 'all') pickAcc('jajan');
+      setTimeout(() => {
+        selectSantriFromDropdown(santri.id);
+        showToast(`Santri "${santri.name}" dipilih — masukkan nominal.`, false);
+      }, 80);
+    }
+
+    // ==================== KONTROL FORM TRANSAKSI ====================
+    function txTypeIsPeerTransfer() {
+      return document.getElementById('txType').value === 'transfer' &&
+             txTargetMode === 'single' &&
+             transferDirection === 'antar-teman';
+    }
+
+    function syncSeg() {
+      const acc = document.getElementById('txAccount').value;
+      const typ = document.getElementById('txType');
+      document.querySelectorAll('#segAcc button').forEach(b => b.classList.toggle('on', b.dataset.v === acc));
+      document.querySelectorAll('#segType button').forEach(b => {
+        b.classList.toggle('on', b.dataset.v === typ.value);
+        b.disabled = typ.disabled && b.dataset.v !== 'transfer';
+      });
+    }
+
+    function updateTransferUI() {
+      const isTransfer = document.getElementById('txType').value === 'transfer' && txTargetMode === 'single';
+      const isPeer = isTransfer && transferDirection === 'antar-teman';
+      const dirWrap = document.getElementById('transferDirWrapper');
+      const peerWrap = document.getElementById('peerTransferFields');
+      const lblPrimary = document.getElementById('lblPrimarySantri');
+      const btnSubmit = document.getElementById('btnSubmitTx');
+
+      dirWrap.classList.toggle('hidden', !isTransfer);
+      peerWrap.classList.toggle('hidden', !isPeer);
+      if (lblPrimary) lblPrimary.textContent = isPeer ? 'Pengirim (Dari Santri)' : 'Cari & Pilih Nama Santri';
+
+      document.querySelectorAll('#segTransferDir button').forEach(b => {
+        b.classList.toggle('on', b.dataset.dir === transferDirection);
+      });
+
+      if (txTargetMode === 'all') return;
+
+      if (isPeer) {
+        btnSubmit.className = 'w-full bg-sky-600 hover:bg-sky-700 text-white font-semibold py-3 rounded-xl shadow transition text-sm flex items-center justify-center gap-2';
+        btnSubmit.innerHTML = `<i class="fa-solid fa-right-left"></i> Transfer Antar Teman`;
+      } else if (isTransfer) {
+        const label = transferDirection === 'jajan-to-tab' ? 'Transfer Jajan ➔ Tabungan' : 'Transfer Tabungan ➔ Jajan';
+        btnSubmit.className = 'w-full bg-sky-600 hover:bg-sky-700 text-white font-semibold py-3 rounded-xl shadow transition text-sm flex items-center justify-center gap-2';
+        btnSubmit.innerHTML = `<i class="fa-solid fa-right-left"></i> ${label}`;
+      } else {
+        btnSubmit.className = 'w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 rounded-xl shadow transition text-sm flex items-center justify-center gap-2';
+        btnSubmit.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> Simpan Transaksi`;
+      }
+    }
+
+    function setTxTargetMode(mode) {
+      txTargetMode = mode;
+      const singleWrap = document.getElementById('singleSantriWrapper');
+      const allInfo = document.getElementById('allSantriInfo');
+      const txAccount = document.getElementById('txAccount');
+      const txType = document.getElementById('txType');
+      const lblAmount = document.getElementById('lblTxAmount');
+      const btnSubmit = document.getElementById('btnSubmitTx');
+
+      if (mode === 'all') {
+        singleWrap.classList.add('hidden');
+        document.getElementById('txSantriDropdown').classList.add('hidden');
+        document.getElementById('transferDirWrapper').classList.add('hidden');
+        allInfo.classList.remove('hidden');
+        txAccount.value = 'kas';
+        txType.value = 'keluar';
+        txType.disabled = true;
+        lblAmount.textContent = 'Nominal Potongan Per Santri (Rp)';
+        btnSubmit.className = 'w-full bg-amber-600 hover:bg-amber-700 text-white font-semibold py-3 rounded-xl shadow transition text-sm flex items-center justify-center gap-2';
+        btnSubmit.innerHTML = `<i class="fa-solid fa-users-gear"></i> Potong Saldo Semua Santri (${santriList.length})`;
+      } else {
+        singleWrap.classList.remove('hidden');
+        allInfo.classList.add('hidden');
+        if (txAccount.value === 'kas') txAccount.value = 'jajan';
+        txType.disabled = false;
+        lblAmount.textContent = 'Nominal (Rp)';
+        updateTransferUI();
+      }
+      syncSeg();
+    }
+
+    function handleAccountChange() {
+      const acc = document.getElementById('txAccount').value;
+      const typ = document.getElementById('txType').value;
+
+      if (acc === 'kas') {
+        if (txTargetMode === 'single') setTxTargetMode('all');
+        return;
+      }
+      if (txTargetMode === 'all') setTxTargetMode('single');
+
+      if (typ === 'transfer') {
+        if (transferDirection === 'antar-teman') {
+          document.getElementById('peerFromAccount').value = acc;
+        } else {
+          transferDirection = acc === 'tabungan' ? 'tab-to-jajan' : 'jajan-to-tab';
+        }
+        updateTransferUI();
+      }
+    }
+
+    function setTransferDirection(dir) {
+      transferDirection = dir;
+      if (dir === 'jajan-to-tab') {
+        document.getElementById('txAccount').value = 'jajan';
+      } else if (dir === 'tab-to-jajan') {
+        document.getElementById('txAccount').value = 'tabungan';
+      } else if (dir === 'antar-teman') {
+        const curAcc = document.getElementById('txAccount').value;
+        document.getElementById('peerFromAccount').value = curAcc === 'tabungan' ? 'tabungan' : 'jajan';
+      }
+      syncSeg();
+      updateTransferUI();
+    }
+
+    function pickAcc(v) {
+      document.getElementById('txAccount').value = v;
+      handleAccountChange();
+      syncSeg();
+    }
+
+    function pickType(v) {
+      const t = document.getElementById('txType');
+      if (v === 'transfer') {
+        if (txTargetMode === 'all') setTxTargetMode('single');
+        t.disabled = false;
+        t.value = 'transfer';
+        if (transferDirection !== 'antar-teman') {
+          const acc = document.getElementById('txAccount').value;
+          transferDirection = acc === 'tabungan' ? 'tab-to-jajan' : 'jajan-to-tab';
+          if (acc !== 'tabungan') document.getElementById('txAccount').value = 'jajan';
+        }
+      } else {
+        if (t.disabled) return;
+        t.value = v;
+      }
+      syncSeg();
+      updateTransferUI();
+    }
+
+    function resolveSantriByName(typedName) {
+      const clean = (typedName || '').trim();
+      if (!clean) return { santri: null, error: 'Silakan ketik dan pilih nama santri terlebih dahulu.' };
+      const exact = santriList.find(s => s.name.toLowerCase() === clean.toLowerCase());
+      if (exact) return { santri: exact, error: null };
+      const partials = santriList.filter(s => s.name.toLowerCase().includes(clean.toLowerCase()));
+      if (partials.length === 1) return { santri: partials[0], error: null };
+      if (partials.length > 1) return { santri: null, error: `Ditemukan ${partials.length} santri dengan nama "${clean}". Pilih dari daftar saran.` };
+      return { santri: null, error: `Santri dengan nama "${clean}" tidak ditemukan.` };
+    }
+
+    function resetTxInputs() {
+      document.getElementById('txSantriInput').value = '';
+      document.getElementById('txPeerSantriInput').value = '';
+      document.getElementById('txAmount').value = '';
+      document.getElementById('txNote').value = '';
+      document.getElementById('selectedSantriSaldoHint').textContent = '';
+      document.getElementById('peerSantriSaldoHint').textContent = '';
+      document.getElementById('btnClearTxSantri').classList.add('hidden');
+      document.getElementById('btnClearPeerSantri').classList.add('hidden');
+    }
+
+    // ==================== SIMPAN, EDIT & HAPUS TRANSAKSI ====================
+    async function handleSaveTx(e) {
+      e.preventDefault();
+      const account = document.getElementById('txAccount').value;
+      const type = document.getElementById('txType').value;
+      const amount = parseRupiahNumber(document.getElementById('txAmount').value);
+      const note = document.getElementById('txNote').value.trim();
+
+      if (!amount || amount <= 0) {
+        showToast('Masukkan nominal transaksi lebih dari Rp 0.', false, 'error');
+        return;
+      }
+
+      if (txTargetMode === 'all' || account === 'kas') {
+        if (santriList.length === 0) {
+          showToast('Belum ada data santri.', false, 'error');
+          return;
+        }
+        const ket = note || 'Iuran Kas / Kegiatan';
+        const ok = await showConfirm(
+          `Potong saldo uang jajan sebesar ${formatRp(amount)} untuk semua ${santriList.length} santri?\nKeterangan: ${ket}`,
+          'Potong Kas Massal'
+        );
+        if (!ok) return;
+
+        pushUndoSnapshot(`Potong kas massal (${santriList.length} santri)`);
+        const nowIso = new Date().toISOString();
+        const baseId = Date.now();
+        const batchTxs = santriList.map((s, idx) => ({
+          id: String(baseId + idx),
+          date: nowIso,
+          santriId: String(s.id),
+          account: 'kas',
+          type: 'keluar',
+          amount: amount,
+          note: ket
+        }));
+
+        txList = [...batchTxs.slice().reverse(), ...txList];
+        document.getElementById('txAmount').value = '';
+        document.getElementById('txNote').value = '';
+        persistLocalData();
+        render();
+        await cloudAddTxBatch(batchTxs);
+        showToast(`Berhasil memotong saldo ${santriList.length} santri sebesar ${formatRp(amount)}.`, true);
+        return;
+      }
+
+      const senderRes = resolveSantriByName(document.getElementById('txSantriInput').value);
+      if (!senderRes.santri) {
+        showToast(senderRes.error, false, 'error');
+        openSantriDropdown();
+        return;
+      }
+      const matchedSantri = senderRes.santri;
+
+      if (type === 'transfer') {
+        if (transferDirection === 'antar-teman') {
+          const peerRes = resolveSantriByName(document.getElementById('txPeerSantriInput').value);
+          if (!peerRes.santri) {
+            showToast(peerRes.error.replace('nama santri', 'nama santri penerima'), false, 'error');
+            openPeerDropdown();
+            return;
+          }
+          const recipient = peerRes.santri;
+          if (sameId(matchedSantri.id, recipient.id)) {
+            showToast('Pengirim dan penerima tidak boleh santri yang sama.', false, 'error');
+            return;
+          }
+
+          const fromAcc = document.getElementById('peerFromAccount').value;
+          const toAcc = document.getElementById('peerToAccount').value;
+          const fromLabel = fromAcc === 'tabungan' ? 'Tabungan' : 'Jajan';
+          const toLabel = toAcc === 'tabungan' ? 'Tabungan' : 'Jajan';
+          const extraNote = note ? ` (${note})` : '';
+
+          pushUndoSnapshot(`Transfer ${matchedSantri.name} ➔ ${recipient.name} (${formatRp(amount)})`);
+          const nowIso = new Date().toISOString();
+          const baseId = Date.now();
+          const txKeluar = {
+            id: String(baseId),
+            date: nowIso,
+            santriId: String(matchedSantri.id),
+            account: fromAcc,
+            type: 'keluar',
+            amount: amount,
+            note: `Transfer ke ${recipient.name} [${fromLabel}➔${toLabel}]${extraNote}`
+          };
+          const txMasuk = {
+            id: String(baseId + 1),
+            date: nowIso,
+            santriId: String(recipient.id),
+            account: toAcc,
+            type: 'masuk',
+            amount: amount,
+            note: `Transfer dari ${matchedSantri.name} [${fromLabel}➔${toLabel}]${extraNote}`
+          };
+
+          txList.unshift(txKeluar, txMasuk);
+          resetTxInputs();
+          persistLocalData();
+          render();
+          await cloudAddTxBatch([txMasuk, txKeluar]);
+          showToast(`Transfer ${formatRp(amount)} dari ${matchedSantri.name} ke ${recipient.name} berhasil.`, true);
+          return;
+        }
+
+        const isJajanToTab = transferDirection === 'jajan-to-tab';
+        const fromAcc = isJajanToTab ? 'jajan' : 'tabungan';
+        const toAcc = isJajanToTab ? 'tabungan' : 'jajan';
+        const dirLabel = isJajanToTab ? 'Jajan ➔ Tabungan' : 'Tabungan ➔ Jajan';
+        const extraNote = note ? ` (${note})` : '';
+
+        pushUndoSnapshot(`Transfer ${matchedSantri.name}: ${dirLabel} (${formatRp(amount)})`);
+        const nowIso = new Date().toISOString();
+        const baseId = Date.now();
+        const txKeluar = {
+          id: String(baseId),
+          date: nowIso,
+          santriId: String(matchedSantri.id),
+          account: fromAcc,
+          type: 'keluar',
+          amount: amount,
+          note: (isJajanToTab ? 'Transfer ke Tabungan' : 'Transfer ke Uang Jajan') + extraNote
+        };
+        const txMasuk = {
+          id: String(baseId + 1),
+          date: nowIso,
+          santriId: String(matchedSantri.id),
+          account: toAcc,
+          type: 'masuk',
+          amount: amount,
+          note: (isJajanToTab ? 'Transfer dari Uang Jajan' : 'Transfer dari Tabungan') + extraNote
+        };
+
+        txList.unshift(txKeluar, txMasuk);
+        resetTxInputs();
+        persistLocalData();
+        render();
+        await cloudAddTxBatch([txMasuk, txKeluar]);
+        showToast(`Transfer ${dirLabel} untuk ${matchedSantri.name} sebesar ${formatRp(amount)} berhasil.`, true);
+        return;
+      }
+
+      pushUndoSnapshot(`Transaksi ${matchedSantri.name} (${formatRp(amount)})`);
+      const newTx = {
+        id: String(Date.now()),
+        date: new Date().toISOString(),
+        santriId: String(matchedSantri.id),
+        account: account,
+        type: type,
+        amount: amount,
+        note: note || (type === 'masuk' ? 'Setoran' : 'Jajan')
+      };
+
+      txList.unshift(newTx);
+      resetTxInputs();
+      persistLocalData();
+      render();
+      await cloudAddTxBatch([newTx]);
+      showToast(`Transaksi ${matchedSantri.name} tersimpan.`, true);
+    }
+
+    function handleEditTxAccountChange() {
+      const acc = document.getElementById('editTxAccount').value;
+      const typeEl = document.getElementById('editTxType');
+      if (acc === 'kas') {
+        typeEl.value = 'keluar';
+        typeEl.disabled = true;
+      } else {
+        typeEl.disabled = false;
+      }
+    }
+
+    function openEditTxModal(txId) {
+      const tx = txList.find(t => sameId(t.id, txId));
+      if (!tx) return;
+
+      const selectSantri = document.getElementById('editTxSantriId');
+      const sortedSantri = [...santriList].sort((a, b) => a.name.localeCompare(b.name));
+      let optionsHtml = sortedSantri.map(s =>
+        `<option value="${escapeHtml(s.id)}" ${sameId(s.id, tx.santriId) ? 'selected' : ''}>${escapeHtml(s.name)}</option>`
+      ).join('');
+      if (!sortedSantri.some(s => sameId(s.id, tx.santriId))) {
+        optionsHtml = `<option value="${escapeHtml(tx.santriId)}" selected>Santri Dihapus (ID: ${escapeHtml(tx.santriId)})</option>` + optionsHtml;
+      }
+      selectSantri.innerHTML = optionsHtml;
+
+      document.getElementById('editTxId').value = String(tx.id);
+      document.getElementById('editTxAccount').value = tx.account || 'jajan';
+      document.getElementById('editTxType').value = tx.type || 'keluar';
+      handleEditTxAccountChange();
+      setCurrencyInputValue('editTxAmount', tx.amount);
+      document.getElementById('editTxDate').value = toLocalDateTimeInputValue(tx.date);
+      document.getElementById('editTxNote').value = tx.note || '';
+
+      const modal = document.getElementById('editTxModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditTxModal() {
+      const modal = document.getElementById('editTxModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function handleSaveEditTx(e) {
+      e.preventDefault();
+      const rawTxId = document.getElementById('editTxId').value;
+      const txIndex = txList.findIndex(t => sameId(t.id, rawTxId));
+      if (txIndex === -1) return;
+
+      const newSantriId = String(document.getElementById('editTxSantriId').value);
+      const newAccount = document.getElementById('editTxAccount').value;
+      const newType = newAccount === 'kas' ? 'keluar' : document.getElementById('editTxType').value;
+      const newAmount = parseRupiahNumber(document.getElementById('editTxAmount').value);
+      const rawDate = document.getElementById('editTxDate').value;
+      const newNote = document.getElementById('editTxNote').value.trim();
+
+      if (!newAmount || newAmount <= 0) {
+        showToast('Nominal transaksi harus lebih dari 0.', false, 'error');
+        return;
+      }
+
+      const targetSantri = santriList.find(s => sameId(s.id, newSantriId));
+      const santriName = targetSantri ? targetSantri.name : 'Santri';
+      pushUndoSnapshot(`Edit transaksi: ${santriName} (${formatRp(newAmount)})`);
+
+      const parsedDate = new Date(rawDate);
+      const finalIsoDate = isNaN(parsedDate.getTime()) ? txList[txIndex].date : parsedDate.toISOString();
+
+      const updatedTx = {
+        ...txList[txIndex],
+        santriId: newSantriId,
+        account: newAccount,
+        type: newType,
+        amount: newAmount,
+        date: finalIsoDate,
+        note: newNote || (newAccount === 'kas' ? 'Iuran Kas / Kegiatan' : (newType === 'masuk' ? 'Setoran' : 'Jajan'))
+      };
+
+      txList[txIndex] = updatedTx;
+      txList.sort((a, b) => new Date(b.date) - new Date(a.date));
+
+      closeEditTxModal();
+      persistLocalData();
+      render();
+      await cloudAddTxBatch([updatedTx]);
+      showToast(`Transaksi ${santriName} berhasil diperbarui.`, true);
+    }
+
+    async function deleteTx(id) {
+      const ok = await showConfirm('Hapus transaksi ini?', 'Hapus Transaksi');
+      if (!ok) return;
+      pushUndoSnapshot('Hapus 1 transaksi');
+      txList = txList.filter(t => !sameId(t.id, id));
+      persistLocalData();
+      render();
+      await cloudDeleteTx(id);
+      showToast('Transaksi dihapus.', true);
+    }
+
+    async function handleDeleteAllTx() {
+      if (txList.length === 0) {
+        showToast('Riwayat transaksi sudah kosong.', false);
+        return;
+      }
+      const totalCount = txList.length;
+      const ok = await showConfirm(
+        `Hapus SEMUA ${totalCount} riwayat transaksi?\nSaldo awal santri tetap aman, dan Anda masih bisa menekan Undo setelah menghapus.`,
+        'Hapus Semua Riwayat'
+      );
+      if (!ok) return;
+      const ids = txList.map(t => String(t.id));
+      pushUndoSnapshot(`Hapus semua riwayat (${totalCount} transaksi)`);
+      txList = [];
+      persistLocalData();
+      render();
+      await cloudClearAllTx(ids);
+      showToast(`Seluruh ${totalCount} riwayat transaksi telah dihapus.`, true);
+    }
+
+    // ==================== TAMBAH, IMPOR & EDIT SANTRI ====================
+    async function handleAddSantri(e) {
+      e.preventDefault();
+      const name = document.getElementById('santriName').value.trim();
+      const initial = parseFloat(document.getElementById('santriInitial').value) || 0;
+      const initialTab = parseFloat(document.getElementById('santriInitialTab').value) || 0;
+      if (!name) return;
+
+      pushUndoSnapshot(`Tambah santri: ${name}`);
+      const newId = String(Date.now());
+      const newSantri = { id: newId, name, initial };
+      santriList.push(newSantri);
+
+      let initTx = null;
+      if (initialTab > 0) {
+        initTx = {
+          id: String(Date.now() + 1),
+          date: new Date().toISOString(),
+          santriId: newId,
+          account: 'tabungan',
+          type: 'masuk',
+          amount: initialTab,
+          note: 'Saldo Awal Tabungan'
+        };
+        txList.unshift(initTx);
+      }
+
+      document.getElementById('santriForm').reset();
+      persistLocalData();
+      render();
+      await cloudUpsertSantri(newSantri);
+      if (initTx) await cloudAddTxBatch([initTx]);
+      showToast(`Santri "${name}" ditambahkan.`, true);
+    }
+
+    async function addSantriBatch(rows) {
+      let addedCount = 0;
+      const baseTime = Date.now();
+      const nowIso = new Date().toISOString();
+      const ops = [];
+      const newTxs = [];
+
+      rows.forEach((row, idx) => {
+        const name = String(row.name || '').trim();
+        if (!name || name.toLowerCase() === 'nama' || name.toLowerCase() === 'nama santri') return;
+        if (santriList.some(s => s.name.toLowerCase() === name.toLowerCase())) return;
+
+        const newId = String(baseTime + idx * 2);
+        const initJajan = parseNumberClean(row.initial);
+        const initTab = parseNumberClean(row.tabungan);
+
+        const sObj = { id: newId, name, initial: initJajan };
+        santriList.push(sObj);
+        if (isCloudLive) {
+          ops.push({ kind: 'set', ref: fs.doc(getSantriCol(), newId), data: sObj });
+        }
+
+        if (initTab > 0) {
+          const tObj = {
+            id: String(baseTime + idx * 2 + 1),
+            date: nowIso,
+            santriId: newId,
+            account: 'tabungan',
+            type: 'masuk',
+            amount: initTab,
+            note: 'Saldo Awal Tabungan'
+          };
+          txList.unshift(tObj);
+          newTxs.push(tObj);
+          if (isCloudLive) {
+            ops.push({ kind: 'set', ref: fs.doc(getTxCol(), tObj.id), data: tObj });
+          }
+        }
+        addedCount++;
+      });
+
+      if (addedCount > 0) {
+        persistLocalData();
+        render();
+        if (isCloudLive) {
+          try {
+            await commitOpsInChunks(ops);
+          } catch (err) {
+            console.error('Gagal impor batch ke Firebase:', err);
+            showToast('Data tersimpan lokal, namun gagal sinkron ke Cloud.', false, 'error');
+          }
+        }
+      }
+      return addedCount;
+    }
+
+    async function handleBulkPasteSantri() {
+      const raw = document.getElementById('bulkSantriInput').value;
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+      if (lines.length === 0) return;
+
+      pushUndoSnapshot('Impor daftar santri dari teks');
+      const parsedRows = lines.map(line => {
+        let parts = [];
+        if (line.includes('\t')) parts = line.split('\t');
+        else if (line.includes(';')) parts = line.split(';');
+        else if (line.includes(',')) parts = line.split(',');
+        else if (line.includes('|')) parts = line.split('|');
+        else parts = [line];
+
+        return {
+          name: parts[0] ? parts[0].trim() : '',
+          initial: parts[1] ? parts[1].trim() : 0,
+          tabungan: parts[2] ? parts[2].trim() : 0
+        };
+      });
+
+      const count = await addSantriBatch(parsedRows);
+      if (count === 0) undoStack.pop();
+      updateUndoUI();
+      document.getElementById('bulkSantriInput').value = '';
+      showToast(`${count} santri baru berhasil diimpor.`, count > 0);
+    }
+
+    function handleImportSantriFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (typeof XLSX === 'undefined') {
+        showToast('Library Excel belum termuat (cek koneksi internet).', false, 'error');
+        event.target.value = '';
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = async function(e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+
+          pushUndoSnapshot(`Impor Excel ${file.name}`);
+          const parsedRows = rows.map(r => {
+            if (r.length >= 2 && typeof r[0] === 'number' && typeof r[1] === 'string') {
+              return { name: r[1], initial: r[2] || 0, tabungan: r[3] || 0 };
+            }
+            return { name: r[0], initial: r[1] || 0, tabungan: r[2] || 0 };
+          });
+
+          const count = await addSantriBatch(parsedRows);
+          if (count === 0) undoStack.pop();
+          updateUndoUI();
+          showToast(`Berhasil mengimpor ${count} santri dari ${file.name}.`, count > 0);
+        } catch (err) {
+          showToast('Gagal membaca file Excel/CSV. Pastikan format file benar.', false, 'error');
+        }
+        event.target.value = '';
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function openEditModal(id) {
+      const santri = santriList.find(s => sameId(s.id, id));
+      if (!santri) return;
+      document.getElementById('editSantriId').value = String(santri.id);
+      document.getElementById('editSantriName').value = santri.name;
+      document.getElementById('editSantriInitial').value = santri.initial;
+      const modal = document.getElementById('editSantriModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditModal() {
+      const modal = document.getElementById('editSantriModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function handleSaveEditSantri(e) {
+      e.preventDefault();
+      const rawId = document.getElementById('editSantriId').value;
+      const name = document.getElementById('editSantriName').value.trim();
+      const initial = parseFloat(document.getElementById('editSantriInitial').value) || 0;
+      if (!name) return;
+
+      const santri = santriList.find(s => sameId(s.id, rawId));
+      if (santri) {
+        pushUndoSnapshot(`Edit data santri: ${santri.name}`);
+        santri.name = name;
+        santri.initial = initial;
+        closeEditModal();
+        persistLocalData();
+        render();
+        await cloudUpsertSantri(santri);
+        showToast(`Data santri "${name}" diperbarui.`, true);
+      }
+    }
+
+    async function deleteSantri(id) {
+      const target = santriList.find(s => sameId(s.id, id));
+      const ok = await showConfirm(
+        `Yakin ingin menghapus santri "${target?.name || ''}"? Semua riwayatnya juga akan terhapus.`,
+        'Hapus Santri'
+      );
+      if (!ok) return;
+      pushUndoSnapshot(`Hapus santri: ${target?.name || id}`);
+      const relatedTxIds = txList.filter(t => sameId(t.santriId, id)).map(t => String(t.id));
+      santriList = santriList.filter(s => !sameId(s.id, id));
+      txList = txList.filter(t => !sameId(t.santriId, id));
+      persistLocalData();
+      render();
+      await cloudDeleteSantri(id, relatedTxIds);
+      showToast('Santri beserta riwayatnya dihapus.', true);
+    }
+
+    // ==================== PERHITUNGAN & RENDER ====================
+    function getSantriSummary(s) {
+      const jajanTxs = txList.filter(t => sameId(t.santriId, s.id) && (t.account === 'jajan' || t.account === 'kas'));
+      const masukJajan = jajanTxs.filter(t => t.type === 'masuk').reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+      const keluarJajan = jajanTxs.filter(t => t.type === 'keluar').reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+      const saldoJajan = (Number(s.initial) || 0) + masukJajan - keluarJajan;
+
+      const tabunganTxs = txList.filter(t => sameId(t.santriId, s.id) && t.account === 'tabungan');
+      const masukTab = tabunganTxs.filter(t => t.type === 'masuk').reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+      const keluarTab = tabunganTxs.filter(t => t.type === 'keluar').reduce((acc, t) => acc + (Number(t.amount) || 0), 0);
+      const totalTabungan = masukTab - keluarTab;
+
+      return { masukJajan, keluarJajan, saldoJajan, masukTab, keluarTab, totalTabungan };
+    }
+
+    function setSantriFilter(f) {
+      santriFilter = f;
+      document.querySelectorAll('#santriChips button').forEach(b => b.classList.toggle('on', b.dataset.f === f));
+      renderSantriTable();
+    }
+
+    function renderSantriMeta() {
+      const countEl = document.getElementById('lblCountAllSantri');
+      if (countEl) countEl.textContent = String(santriList.length);
+      if (txTargetMode === 'all') {
+        document.getElementById('btnSubmitTx').innerHTML = `<i class="fa-solid fa-users-gear"></i> Potong Saldo Semua Santri (${santriList.length})`;
+      }
+      updateSelectedSantriHint();
+      updatePeerSantriHint();
+      const dd = document.getElementById('txSantriDropdown');
+      if (dd && !dd.classList.contains('hidden')) renderSantriDropdown();
+      const pdd = document.getElementById('txPeerDropdown');
+      if (pdd && !pdd.classList.contains('hidden')) renderPeerDropdown();
+    }
+
+    function renderRecentTxList() {
+      const box = document.getElementById('recentTxList');
+      if (!box) return;
+      const recent = txList.slice(0, 5);
+      if (recent.length === 0) {
+        box.innerHTML = `<div class="py-8 text-center text-xs text-slate-400">Belum ada transaksi tercatat.</div>`;
+        return;
+      }
+      box.innerHTML = recent.map(t => {
+        const santri = santriList.find(s => sameId(s.id, t.santriId));
+        const name = santri ? santri.name : 'Dihapus';
+        const isMasuk = t.type === 'masuk';
+        const color = isMasuk ? 'text-emerald-600' : 'text-rose-600';
+        const iconBg = t.account === 'tabungan'
+          ? 'bg-blue-100 text-blue-700'
+          : (t.account === 'kas' ? 'bg-amber-100 text-amber-800' : (isMasuk ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'));
+        const iconCls = t.account === 'tabungan'
+          ? 'fa-piggy-bank'
+          : (t.account === 'kas' ? 'fa-users' : (isMasuk ? 'fa-arrow-down' : 'fa-arrow-up'));
+        return `
+          <div class="px-4 sm:px-5 py-3 flex items-center gap-3 hover:bg-slate-50 transition">
+            <div class="w-9 h-9 rounded-xl ${iconBg} flex items-center justify-center text-xs shrink-0">
+              <i class="fa-solid ${iconCls}"></i>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(name)}</div>
+              <div class="text-[11px] text-slate-500 truncate">${escapeHtml(t.note)} &bull; ${escapeHtml(formatDate(t.date))}</div>
+            </div>
+            <div class="text-sm font-bold whitespace-nowrap tnum ${color}">${isMasuk ? '+' : '-'}${formatRp(t.amount)}</div>
+          </div>`;
+      }).join('');
+    }
+
+    function renderSantriTable() {
+      const tbody = document.getElementById('santriTableBody');
+      if (!tbody) return;
+      const search = (document.getElementById('searchSantri')?.value || '').trim().toLowerCase();
+
+      const filtered = [...santriList]
+        .filter(s => s.name.toLowerCase().includes(search))
+        .filter(s => {
+          const v = getSantriSummary(s).saldoJajan;
+          return santriFilter === 'semua' || (santriFilter === 'minus' && v < 0) || (santriFilter === 'kosong' && v === 0);
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400 text-xs">Tidak ada data santri yang cocok.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(s => {
+        const sum = getSantriSummary(s);
+        const badgeClass = sum.saldoJajan < 0 ? 'text-rose-600 font-bold' : (sum.saldoJajan === 0 ? 'text-slate-400' : 'text-slate-900 font-semibold');
+        const safeId = escapeHtml(s.id);
+        const initials = s.name.trim().split(/\s+/).slice(0, 2).map(w => w[0] || '').join('').toUpperCase() || '?';
+
+        return `
+          <tr class="hover:bg-slate-50 transition ${sum.saldoJajan < 0 ? 'bg-rose-50/60' : ''}">
+            <td class="py-2.5 px-3 sm:px-4">
+              <div class="flex items-center gap-2">
+                <span class="av ${sum.saldoJajan < 0 ? 'av-neg' : ''}">${escapeHtml(initials)}</span>
+                <div class="min-w-0">
+                  <div class="font-semibold text-slate-800 leading-snug">${escapeHtml(s.name)}</div>
+                  ${sum.saldoJajan < 0 ? '<span class="text-[10px] font-bold text-rose-600">Saldo minus</span>' : ''}
+                </div>
+              </div>
+            </td>
+            <td class="py-2.5 px-3 text-right text-slate-500 hidden xl:table-cell whitespace-nowrap">${formatRp(s.initial)}</td>
+            <td class="py-2.5 px-2.5 sm:px-3 text-right text-emerald-600 whitespace-nowrap">+${formatRp(sum.masukJajan)}</td>
+            <td class="py-2.5 px-2.5 sm:px-3 text-right text-rose-500 whitespace-nowrap">-${formatRp(sum.keluarJajan)}</td>
+            <td class="py-2.5 px-2.5 sm:px-3 text-right whitespace-nowrap ${badgeClass}">${formatRp(sum.saldoJajan)}</td>
+            <td class="py-2.5 px-2.5 sm:px-3 text-right font-semibold text-blue-600 whitespace-nowrap">${formatRp(sum.totalTabungan)}</td>
+            <td class="py-2.5 px-2.5 sm:px-4 text-center whitespace-nowrap space-x-1">
+              <button type="button" onclick="quickTx('${safeId}')" title="Catat transaksi ${escapeHtml(s.name)}" class="text-emerald-700 bg-emerald-50 hover:bg-emerald-100 active:scale-95 px-2.5 py-1 rounded transition"><i class="fa-solid fa-plus"></i></button>
+              <button type="button" onclick="openEditModal('${safeId}')" title="Edit Santri" class="text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded transition">
+                <i class="fa-solid fa-pen-to-square"></i>
+              </button>
+              <button type="button" onclick="deleteSantri('${safeId}')" title="Hapus Santri" class="text-rose-500 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-2 py-1 rounded transition">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    function getFilteredTxList() {
+      const santriQuery = (document.getElementById('filterTxSantri')?.value || '').trim().toLowerCase();
+      const accountFilter = document.getElementById('filterTxAccount')?.value || 'all';
+      const monthFilter = document.getElementById('filterTxMonth')?.value || '';
+
+      return txList.filter(t => {
+        const santri = santriList.find(s => sameId(s.id, t.santriId));
+        const sName = santri ? santri.name.toLowerCase() : '';
+        if (santriQuery && !sName.includes(santriQuery)) return false;
+        if (accountFilter !== 'all' && t.account !== accountFilter) return false;
+        if (monthFilter && !String(t.date).startsWith(monthFilter)) return false;
+        return true;
+      });
+    }
+
+    function resetTxFilters() {
+      document.getElementById('filterTxSantri').value = '';
+      document.getElementById('filterTxAccount').value = 'all';
+      document.getElementById('filterTxMonth').value = '';
+      renderTxTable();
+    }
+
+    function renderTxTable() {
+      const tbody = document.getElementById('txTableBody');
+      if (!tbody) return;
+
+      const btnDelAll = document.getElementById('btnDeleteAllTx');
+      if (btnDelAll) {
+        btnDelAll.disabled = txList.length === 0;
+        btnDelAll.classList.toggle('opacity-40', txList.length === 0);
+        btnDelAll.classList.toggle('pointer-events-none', txList.length === 0);
+      }
+
+      const filteredTxs = getFilteredTxList();
+      if (filteredTxs.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 text-xs">Belum ada riwayat transaksi yang sesuai filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filteredTxs.map(t => {
+        const santri = santriList.find(s => sameId(s.id, t.santriId));
+        const name = santri ? santri.name : 'Dihapus';
+        const isMasuk = t.type === 'masuk';
+        const color = isMasuk ? 'text-emerald-600' : 'text-rose-600';
+        const safeTxId = escapeHtml(t.id);
+
+        let typeLabel = '';
+        let badgeStyle = '';
+        if (t.account === 'tabungan') {
+          typeLabel = isMasuk ? 'Setor Tabungan' : 'Tarik Tabungan';
+          badgeStyle = 'bg-blue-100 text-blue-700';
+        } else if (t.account === 'kas') {
+          typeLabel = 'Potong Kas/Kegiatan';
+          badgeStyle = 'bg-amber-100 text-amber-800';
+        } else {
+          typeLabel = isMasuk ? 'Jajan Masuk' : 'Jajan Keluar';
+          badgeStyle = 'bg-slate-100 text-slate-700';
+        }
+
+        return `
+          <tr class="hover:bg-slate-50 text-xs">
+            <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(formatDate(t.date))}</td>
+            <td class="py-2.5 px-4 font-medium text-slate-800">${escapeHtml(name)}</td>
+            <td class="py-2.5 px-4 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${badgeStyle}">${typeLabel}</span></td>
+            <td class="py-2.5 px-4 text-right font-semibold whitespace-nowrap ${color}">${isMasuk ? '+' : '-'}${formatRp(t.amount)}</td>
+            <td class="py-2.5 px-4 text-slate-600">${escapeHtml(t.note)}</td>
+            <td class="py-2.5 px-4 text-center whitespace-nowrap space-x-1">
+              <button type="button" onclick="openEditTxModal('${safeTxId}')" title="Edit Transaksi" class="text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-1 rounded transition">
+                <i class="fa-solid fa-pen-to-square"></i>
+              </button>
+              <button type="button" onclick="deleteTx('${safeTxId}')" title="Hapus Transaksi" class="text-slate-400 hover:text-rose-600 bg-slate-100 hover:bg-rose-50 px-2 py-1 rounded transition">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    function calculateStats() {
+      let totalSaldoJajan = 0;
+      let totalTabungan = 0;
+      let santriMinusCount = 0;
+      let totalNominalMinus = 0;
+      let santriPositif = 0;
+      let santriKosong = 0;
+
+      santriList.forEach(s => {
+        const sum = getSantriSummary(s);
+        totalSaldoJajan += sum.saldoJajan;
+        totalTabungan += sum.totalTabungan;
+        if (sum.saldoJajan < 0) {
+          santriMinusCount++;
+          totalNominalMinus += Math.abs(sum.saldoJajan);
+        } else if (sum.saldoJajan === 0) {
+          santriKosong++;
+        } else {
+          santriPositif++;
+        }
+      });
+
+      document.getElementById('statTotalSaldo').textContent = formatRp(totalSaldoJajan);
+      document.getElementById('statTotalTabungan').textContent = formatRp(totalTabungan);
+      document.getElementById('statSantriMinus').textContent = `${santriMinusCount} Santri`;
+      document.getElementById('statNominalMinus').textContent = `Total: ${formatRp(totalNominalMinus)}`;
+      document.getElementById('statTotalSantri').textContent = `${santriList.length} Santri`;
+      document.getElementById('statSantriPositif').textContent = `${santriPositif} Saldo Aktif | ${santriKosong} Kosong`;
+    }
+
+    function render() {
+      syncSeg();
+      updateTransferUI();
+      renderSantriMeta();
+      renderRecentTxList();
+      renderSantriTable();
+      renderTxTable();
+      calculateStats();
+    }
+
+    // ==================== EKSPOR EXCEL (.XLSX) ====================
+    function buildRekapSheet() {
+      const rows = [
+        ['REKAPITULASI SALDO UANG JAJAN & TABUNGAN SANTRI'],
+        [`Tanggal Cetak: ${new Date().toLocaleDateString('id-ID', { day:'numeric', month:'long', year:'numeric' })}`],
+        [],
+        ['No', 'Nama Santri', 'Saldo Awal Jajan', 'Jajan Masuk', 'Jajan & Kas Keluar', 'Sisa Saldo Jajan', 'Total Tabungan']
+      ];
+      [...santriList].sort((a, b) => a.name.localeCompare(b.name)).forEach((s, idx) => {
+        const sum = getSantriSummary(s);
+        rows.push([idx + 1, s.name, s.initial, sum.masukJajan, sum.keluarJajan, sum.saldoJajan, sum.totalTabungan]);
+      });
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [{ wch:5 }, { wch:28 }, { wch:18 }, { wch:16 }, { wch:20 }, { wch:18 }, { wch:18 }];
+      return ws;
+    }
+
+    function buildTxSheet(listToExport, titleText) {
+      const rows = [
+        [titleText],
+        [`Tanggal Unduh: ${new Date().toLocaleDateString('id-ID', { day:'numeric', month:'long', year:'numeric' })}`],
+        [],
+        ['No', 'Tanggal & Waktu', 'Nama Santri', 'Rekening', 'Tipe', 'Nominal (Rp)', 'Keterangan']
+      ];
+      listToExport.forEach((t, idx) => {
+        const santri = santriList.find(s => sameId(s.id, t.santriId));
+        const name = santri ? santri.name : 'Dihapus';
+        const rekLabel = t.account === 'tabungan' ? 'Tabungan' : (t.account === 'kas' ? 'Kas / Kegiatan' : 'Uang Jajan');
+        const tipeLabel = t.type === 'masuk' ? 'Masuk / Setor' : 'Keluar / Potong';
+        rows.push([idx + 1, formatDate(t.date), name, rekLabel, tipeLabel, t.amount, t.note]);
+      });
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [{ wch:5 }, { wch:22 }, { wch:26 }, { wch:18 }, { wch:16 }, { wch:16 }, { wch:32 }];
+      return ws;
+    }
+
+    function exportRekapExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Library Excel belum termuat (cek koneksi internet).', false, 'error');
+        return;
+      }
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, buildRekapSheet(), 'Rekap Saldo Santri');
+      XLSX.writeFile(wb, `Rekap_Saldo_Santri_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    }
+
+    function exportTxExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Library Excel belum termuat (cek koneksi internet).', false, 'error');
+        return;
+      }
+      const filteredTxs = getFilteredTxList();
+      if (filteredTxs.length === 0) {
+        showToast('Tidak ada data riwayat yang sesuai filter.', false, 'error');
+        return;
+      }
+      const santriFilterVal = document.getElementById('filterTxSantri').value.trim();
+      const title = santriFilterVal
+        ? `LAPORAN RIWAYAT TRANSAKSI SANTRI: ${santriFilterVal.toUpperCase()}`
+        : 'LAPORAN RIWAYAT TRANSAKSI KEUANGAN SANTRI';
+      const safeName = santriFilterVal
+        ? `Riwayat_${santriFilterVal.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.xlsx`
+        : `Riwayat_Transaksi_Santri_${new Date().toISOString().slice(0, 10)}.xlsx`;
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, buildTxSheet(filteredTxs, title), 'Riwayat Transaksi');
+      XLSX.writeFile(wb, safeName);
+    }
+
+    function exportAllExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Library Excel belum termuat (cek koneksi internet).', false, 'error');
+        return;
+      }
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, buildRekapSheet(), 'Rekap Saldo Santri');
+      XLSX.utils.book_append_sheet(wb, buildTxSheet(txList, 'SELURUH RIWAYAT TRANSAKSI SANTRI'), 'Semua Riwayat');
+      XLSX.writeFile(wb, `Laporan_Keuangan_Santri_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    }
+
+    // ==================== BACKUP & RESTORE JSON ====================
+    function exportData() {
+      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(
+        JSON.stringify({ santriList, txList, quickNoteState })
+      );
+      const a = document.createElement('a');
+      a.setAttribute('href', dataStr);
+      a.setAttribute('download', `rekapan_santri_${new Date().toISOString().slice(0, 10)}.json`);
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast('File backup JSON berhasil diunduh.', false);
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async function(e) {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (Array.isArray(data.santriList) && Array.isArray(data.txList)) {
+            pushUndoSnapshot('Pulihkan backup JSON');
+            santriList = data.santriList.map(s => ({
+              id: String(s.id),
+              name: String(s.name || ''),
+              initial: Number(s.initial) || 0
+            }));
+            txList = data.txList.map(t => ({
+              id: String(t.id),
+              date: String(t.date),
+              santriId: String(t.santriId),
+              account: String(t.account || 'jajan'),
+              type: String(t.type || 'keluar'),
+              amount: Number(t.amount) || 0,
+              note: String(t.note || '')
+            })).sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            if (data.quickNoteState) {
+              quickNoteState = {
+                activeTab: data.quickNoteState.activeTab || 'text',
+                text: String(data.quickNoteState.text || ''),
+                todos: Array.isArray(data.quickNoteState.todos) ? data.quickNoteState.todos : [],
+                updatedAt: Date.now()
+              };
+              persistQuickNotes(true);
+              initQuickNoteUI();
+            }
+
+            persistLocalData();
+            render();
+            if (isCloudLive) await syncFullStateToCloud();
+            showToast('Data berhasil dipulihkan.', true);
+          } else {
+            showToast('Struktur file JSON tidak sesuai.', false, 'error');
+          }
+        } catch (err) {
+          showToast('Format file JSON tidak valid.', false, 'error');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    // ==================== QUICK AMOUNT & NUMPAD ====================
+    function addQuickAmount(nominal) {
+      const input = document.getElementById('txAmount');
+      if (!input) return;
+      setCurrencyInputValue(input, parseRupiahNumber(input.value) + Number(nominal));
+    }
+
+    function resetQuickAmount() {
+      const input = document.getElementById('txAmount');
+      if (input) input.value = '';
+    }
+
+    function appendTxNumpad(digits) {
+      const input = document.getElementById('txAmount');
+      if (!input) return;
+      let current = String(input.value || '').replace(/\D/g, '');
+      if (current === '' || current === '0') {
+        current = (digits === '0' || digits === '00' || digits === '000') ? '' : digits;
+      } else if (current.length < 11) {
+        current += digits;
+      }
+      setCurrencyInputValue(input, current);
+    }
+
+    function backspaceTxNumpad() {
+      const input = document.getElementById('txAmount');
+      if (!input) return;
+      const current = String(input.value || '').replace(/\D/g, '');
+      setCurrencyInputValue(input, current.length > 1 ? current.slice(0, -1) : '');
+    }
+
+    function clearTxNumpad() {
+      const input = document.getElementById('txAmount');
+      if (input) input.value = '';
+    }
+
+    function toggleTxNumpad() {
+      const grid = document.getElementById('txNumpadGrid');
+      const btn = document.getElementById('toggleTxNumpadBtn');
+      const input = document.getElementById('txAmount');
+      if (!grid || !btn) return;
+      const isHidden = grid.classList.toggle('hidden');
+      btn.textContent = isHidden ? 'Tampilkan Numpad' : 'Sembunyikan Numpad';
+      if (input) {
+        input.readOnly = !isHidden;
+        input.inputMode = isHidden ? 'numeric' : 'none';
+      }
+    }
+
+    // ==================== KALKULATOR MENGAMBANG (PARSER AMAN) ====================
+    let calcRawExpr = '';
+
+    function toggleFloatingCalc() {
+      const box = document.getElementById('floatingCalcBox');
+      const noteBox = document.getElementById('floatingNoteBox');
+      if (noteBox) noteBox.classList.add('hidden');
+      if (box) box.classList.toggle('hidden');
+    }
+
+    function updateCalcScreen() {
+      const display = document.getElementById('calcDisplay');
+      if (display) display.textContent = calcRawExpr.replace(/\*/g, '×').replace(/\//g, '÷') || '0';
+    }
+
+    function calcInput(val) {
+      const operators = ['+', '-', '*', '/'];
+      const lastChar = calcRawExpr.slice(-1);
+      if (operators.includes(val)) {
+        if (calcRawExpr === '') return;
+        if (operators.includes(lastChar)) {
+          calcRawExpr = calcRawExpr.slice(0, -1) + val;
+          updateCalcScreen();
+          return;
+        }
+      } else if (calcRawExpr === '' && (val === '0' || val === '000')) {
+        return;
+      }
+      calcRawExpr += val;
+      updateCalcScreen();
+    }
+
+    function calcBackspace() {
+      calcRawExpr = calcRawExpr.slice(0, -1);
+      updateCalcScreen();
+    }
+
+    function calcClear() {
+      calcRawExpr = '';
+      const exprEl = document.getElementById('calcExpression');
+      if (exprEl) exprEl.textContent = '';
+      updateCalcScreen();
+    }
+
+    function evalArithmeticSafe(expr) {
+      const tokens = expr.match(/\d+(?:\.\d+)?|[+\-*/]/g);
+      if (!tokens || tokens.join('') !== expr) return null;
+      const out = [];
+      const ops = [];
+      const prec = { '+': 1, '-': 1, '*': 2, '/': 2 };
+      for (const tok of tokens) {
+        if (tok in prec) {
+          while (ops.length && prec[ops[ops.length - 1]] >= prec[tok]) out.push(ops.pop());
+          ops.push(tok);
+        } else {
+          out.push(parseFloat(tok));
+        }
+      }
+      while (ops.length) out.push(ops.pop());
+      const stack = [];
+      for (const item of out) {
+        if (typeof item === 'number') {
+          stack.push(item);
+        } else {
+          const b = stack.pop();
+          const a = stack.pop();
+          if (a === undefined || b === undefined) return null;
+          if (item === '+') stack.push(a + b);
+          else if (item === '-') stack.push(a - b);
+          else if (item === '*') stack.push(a * b);
+          else if (item === '/') {
+            if (b === 0) return null;
+            stack.push(a / b);
+          }
+        }
+      }
+      return stack.length === 1 && isFinite(stack[0]) ? stack[0] : null;
+    }
+
+    function calcCalculate() {
+      if (!calcRawExpr) return null;
+      const cleaned = calcRawExpr.replace(/[+\-*/]+$/, '');
+      if (!/^[0-9+\-*/.]+$/.test(cleaned)) return null;
+      const result = evalArithmeticSafe(cleaned);
+      if (result === null || isNaN(result)) return null;
+      const rounded = Math.round(result * 100) / 100;
+      const exprEl = document.getElementById('calcExpression');
+      if (exprEl) exprEl.textContent = cleaned.replace(/\*/g, '×').replace(/\//g, '÷') + ' =';
+      calcRawExpr = String(rounded);
+      updateCalcScreen();
+      return rounded;
+    }
+
+    function applyCalcToTxAmount() {
+      const val = calcCalculate();
+      const finalAmount = val !== null ? Math.round(val) : parseInt(calcRawExpr, 10);
+      if (!finalAmount || finalAmount <= 0) return;
+      const txInput = document.getElementById('txAmount');
+      if (txInput) setCurrencyInputValue(txInput, finalAmount);
+      toggleFloatingCalc();
+      switchTab('transaksi');
+      showToast(`Hasil ${formatRp(finalAmount)} dimasukkan ke kolom Nominal.`, false);
+    }
+
+    // ==================== CATATAN CEPAT + SYNC FIREBASE ====================
+    async function saveNoteToCloud(immediate = false) {
+      if (!isCloudLive) return;
+      const doWrite = async () => {
+        const statusEl = document.getElementById('noteSaveStatus');
+        try {
+          await fs.setDoc(getNoteDocRef(), {
+            text: String(quickNoteState.text || ''),
+            todos: quickNoteState.todos || [],
+            updatedAt: Number(quickNoteState.updatedAt) || Date.now()
+          });
+          if (statusEl) statusEl.textContent = 'Tersinkron';
+        } catch (err) {
+          console.warn('Gagal sinkron catatan ke Cloud:', err);
+          if (statusEl) statusEl.textContent = 'Lokal';
+        }
+      };
+
+      clearTimeout(noteCloudTimer);
+      if (immediate) await doWrite();
+      else noteCloudTimer = setTimeout(doWrite, 500);
+    }
+
+    function persistQuickNotes(pushCloud = false) {
+      quickNoteState.updatedAt = Date.now();
+      try {
+        localStorage.setItem(NOTE_STORAGE_KEY, JSON.stringify(quickNoteState));
+      } catch (e) {
+        console.warn('Gagal simpan catatan lokal:', e);
+      }
+      updateNoteBadges();
+      if (pushCloud) saveNoteToCloud(false);
+    }
+
+    function updateNoteBadges() {
+      const badge = document.getElementById('noteFloatingBadge');
+      const tabCount = document.getElementById('noteCheckTabCount');
+      const pendingCount = (quickNoteState.todos || []).filter(t => !t.done).length;
+      const hasText = (quickNoteState.text || '').trim().length > 0;
+      if (tabCount) tabCount.textContent = pendingCount > 0 ? `(${pendingCount})` : '';
+      if (badge) {
+        if (pendingCount > 0) {
+          badge.textContent = String(pendingCount);
+          badge.classList.remove('hidden');
+        } else if (hasText) {
+          badge.textContent = '•';
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+    }
+
+    function toggleFloatingNote() {
+      const box = document.getElementById('floatingNoteBox');
+      const calcBox = document.getElementById('floatingCalcBox');
+      if (calcBox) calcBox.classList.add('hidden');
+      if (!box) return;
+      const willOpen = box.classList.contains('hidden');
+      box.classList.toggle('hidden');
+      if (willOpen) {
+        initQuickNoteUI();
+        if (quickNoteState.activeTab === 'text') {
+          document.getElementById('floatingNoteTextarea')?.focus();
+        } else {
+          document.getElementById('noteTodoInput')?.focus();
+        }
+      }
+    }
+
+    function switchNoteTab(tab) {
+      quickNoteState.activeTab = tab;
+      try {
+        localStorage.setItem(NOTE_STORAGE_KEY, JSON.stringify(quickNoteState));
+      } catch (e) {}
+
+      const btnText = document.getElementById('btnNoteTabText');
+      const btnCheck = document.getElementById('btnNoteTabCheck');
+      const panelText = document.getElementById('notePanelText');
+      const panelCheck = document.getElementById('notePanelCheck');
+      if (tab === 'check') {
+        btnCheck.className = 'py-1.5 rounded-lg bg-white text-amber-800 shadow-2xs';
+        btnText.className = 'py-1.5 rounded-lg text-slate-600';
+        panelCheck.classList.remove('hidden');
+        panelText.classList.add('hidden');
+        renderNoteTodos();
+      } else {
+        btnText.className = 'py-1.5 rounded-lg bg-white text-amber-800 shadow-2xs';
+        btnCheck.className = 'py-1.5 rounded-lg text-slate-600';
+        panelText.classList.remove('hidden');
+        panelCheck.classList.add('hidden');
+      }
+    }
+
+    function handleNoteTextInput() {
+      const ta = document.getElementById('floatingNoteTextarea');
+      const statusEl = document.getElementById('noteSaveStatus');
+      if (!ta) return;
+      quickNoteState.text = ta.value;
+      if (statusEl) statusEl.textContent = 'Menyimpan...';
+      clearTimeout(noteSaveTimer);
+      noteSaveTimer = setTimeout(() => {
+        persistQuickNotes(true);
+        if (statusEl && !isCloudLive) statusEl.textContent = 'Tersimpan';
+      }, 280);
+    }
+
+    function applyNoteToTxNote() {
+      const ta = document.getElementById('floatingNoteTextarea');
+      const txNoteInput = document.getElementById('txNote');
+      if (!ta || !txNoteInput) return;
+      const selected = ta.value.substring(ta.selectionStart, ta.selectionEnd).trim();
+      const rawText = selected || ta.value.trim();
+      if (!rawText) return;
+      txNoteInput.value = rawText.split(/\r?\n/)[0].trim();
+      toggleFloatingNote();
+      switchTab('transaksi');
+      setTimeout(() => txNoteInput.focus(), 100);
+      showToast('Catatan dimasukkan ke kolom Keterangan.', false);
+    }
+
+    function copyFloatingNote() {
+      const text = (quickNoteState.text || '').trim();
+      if (!text) return;
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Catatan berhasil disalin.', false));
+      } else {
+        showToast('Fitur salin tidak didukung di browser ini.', false, 'error');
+      }
+    }
+
+    async function clearFloatingNote() {
+      if (!quickNoteState.text) return;
+      const ok = await showConfirm('Kosongkan isi catatan teks ini?', 'Hapus Catatan');
+      if (!ok) return;
+      quickNoteState.text = '';
+      const ta = document.getElementById('floatingNoteTextarea');
+      if (ta) ta.value = '';
+      persistQuickNotes(true);
+    }
+
+    function addNoteTodo() {
+      const input = document.getElementById('noteTodoInput');
+      if (!input) return;
+      const text = input.value.trim();
+      if (!text) return;
+      quickNoteState.todos.unshift({ id: String(Date.now()), text, done: false });
+      input.value = '';
+      persistQuickNotes(true);
+      renderNoteTodos();
+    }
+
+    function toggleNoteTodo(id) {
+      const item = quickNoteState.todos.find(t => sameId(t.id, id));
+      if (item) {
+        item.done = !item.done;
+        persistQuickNotes(true);
+        renderNoteTodos();
+      }
+    }
+
+    function deleteNoteTodo(id) {
+      quickNoteState.todos = quickNoteState.todos.filter(t => !sameId(t.id, id));
+      persistQuickNotes(true);
+      renderNoteTodos();
+    }
+
+    function clearDoneNoteTodos() {
+      quickNoteState.todos = quickNoteState.todos.filter(t => !t.done);
+      persistQuickNotes(true);
+      renderNoteTodos();
+    }
+
+    function useTodoAsTxNote(id) {
+      const item = quickNoteState.todos.find(t => sameId(t.id, id));
+      const txNoteInput = document.getElementById('txNote');
+      if (!item || !txNoteInput) return;
+      txNoteInput.value = item.text;
+      toggleFloatingNote();
+      switchTab('transaksi');
+      setTimeout(() => txNoteInput.focus(), 100);
+      showToast(`"${item.text}" dimasukkan ke Keterangan.`, false);
+    }
+
+    function renderNoteTodos() {
+      const listEl = document.getElementById('noteTodoList');
+      if (!listEl) return;
+      if (!quickNoteState.todos || quickNoteState.todos.length === 0) {
+        listEl.innerHTML = `<div class="py-6 text-center text-xs text-slate-400">Belum ada daftar pengingat.</div>`;
+        return;
+      }
+      listEl.innerHTML = quickNoteState.todos.map(item => {
+        const sid = escapeHtml(item.id);
+        return `
+          <div class="px-2.5 py-2 flex items-center gap-2 text-xs hover:bg-slate-50">
+            <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleNoteTodo('${sid}')"
+              class="rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer">
+            <span class="flex-1 break-words select-text ${item.done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'}">${escapeHtml(item.text)}</span>
+            <button type="button" onclick="useTodoAsTxNote('${sid}')" title="Pakai ke Keterangan" class="text-slate-400 hover:text-emerald-700 px-1"><i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i></button>
+            <button type="button" onclick="deleteNoteTodo('${sid}')" title="Hapus" class="text-slate-400 hover:text-rose-600 px-1"><i class="fa-solid fa-xmark"></i></button>
+          </div>`;
+      }).join('');
+    }
+
+    function initQuickNoteUI() {
+      const ta = document.getElementById('floatingNoteTextarea');
+      if (ta) ta.value = quickNoteState.text || '';
+      switchNoteTab(quickNoteState.activeTab || 'text');
+      renderNoteTodos();
+      updateNoteBadges();
+    }
+
+    // ==================== GLOBAL EVENT LISTENERS ====================
+    document.addEventListener('click', (e) => {
+      const sWrap = document.getElementById('singleSantriWrapper');
+      const sDd = document.getElementById('txSantriDropdown');
+      if (sWrap && sDd && !sWrap.contains(e.target)) sDd.classList.add('hidden');
+
+      const pWrap = document.getElementById('peerSantriWrapper');
+      const pDd = document.getElementById('txPeerDropdown');
+      if (pWrap && pDd && !pWrap.contains(e.target)) pDd.classList.add('hidden');
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (document.body.classList.contains('rail-expanded')) {
+          toggleRailExpand(false);
+          return;
+        }
+        const editTxModal = document.getElementById('editTxModal');
+        if (editTxModal && !editTxModal.classList.contains('hidden')) {
+          closeEditTxModal();
+          return;
+        }
+        const editSantriModal = document.getElementById('editSantriModal');
+        if (editSantriModal && !editSantriModal.classList.contains('hidden')) {
+          closeEditModal();
+          return;
+        }
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        const tag = document.activeElement?.tagName?.toLowerCase();
+        if (tag !== 'input' && tag !== 'textarea' && tag !== 'select') {
+          e.preventDefault();
+          handleUndo();
+        }
+      }
+    });
+
+    // ==================== BOOTSTRAP APP ====================
+    updateUndoUI();
+    render();
+    initQuickNoteUI();
+    triggerScrollReveal();
+    initFirebase();
+  </script>
+</body>
+</html>
